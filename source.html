@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>人生模拟游戏</title>
+<title>Life Simulator Game</title>
+<meta name="description" content="One life. Eight minutes. Every choice echoes. A free browser life sim in English, Chinese and Spanish. No sign-up." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Life Simulator" />
+<meta property="og:title" content="Life Simulator: live a whole life in 8 minutes" />
+<meta property="og:description" content="One life. Eight minutes. Every choice echoes. Free in your browser, on phone or desktop." />
+<meta property="og:url" content="https://coreignites.com/" />
+<meta name="twitter:card" content="summary" />
 
 <script src="/lib/html2canvas.min.js"></script>
 <script src="/lib/jspdf.umd.min.js"></script>
@@ -8687,6 +8694,26 @@ function boot(){
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 window.__v42={makePoster:makePoster, goldenLine:goldenLine, startDaily:startDaily, openWhatIf:openWhatIf, seedOff:seedOff};
+})();
+</script>
+<script>
+/* ===== v4.3：默认英文；记住玩家选的语言；?lang=zh|en|es 可指定（中文渠道链接带 &lang=zh） ===== */
+(function(){
+'use strict';
+var KEY='lifesim_lang';
+function pick(){
+  var m=location.search.match(/[?&]lang=(zh|en|es)\b/i); if(m) return m[1].toLowerCase();
+  try{ var v=localStorage.getItem(KEY); if(/^(zh|en|es)$/.test(v||'')) return v; }catch(e){}
+  return 'en';
+}
+var base=window.applyLang;
+if(typeof base==='function'){
+  window.applyLang=applyLang=function(l){ var r=base.apply(this,arguments); try{ localStorage.setItem(KEY,l); }catch(e){} return r; };
+}
+var want=pick();
+document.documentElement.lang = want==='zh' ? 'zh-CN' : want;
+function boot(){ if(typeof applyLang==='function') applyLang(want); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
 </body>
