@@ -7900,7 +7900,7 @@ if(_al) window.applyLang=applyLang=function(){ var r=_al.apply(this,arguments); 
 })();
 </script>
 <script>
-/* ===== v4.0 圣诞季：12/15–1/6 自动开启；?xmas=1 强制开启、?xmas=0 强制关闭 =====
+/* ===== v4.0 圣诞季：12/14–1/6 自动开启；?xmas=1 强制开启、?xmas=0 强制关闭 =====
    雪夜首页 · 原创八音盒曲 · 按年龄的圣诞事件 · 圣诞礼物盒 · 限定称号 · 限定成就
    活动外整段直接 return，不留任何圣诞内容 */
 (function(){
@@ -7910,7 +7910,7 @@ function fmt(s,o){ return String(s).replace(/\{(\w+)\}/g,function(_,k){ return o
 function rnd(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
 var qx=null; try{ qx=new URLSearchParams(location.search).get('xmas'); }catch(e){}
 var now=new Date(), mo=now.getMonth()+1, dd=now.getDate();
-var inWindow=(mo===12&&dd>=15)||(mo===1&&dd<=6);
+var inWindow=(mo===12&&dd>=14)||(mo===1&&dd<=6);
 var ON = qx==='1' ? true : (qx==='0' ? false : inWindow);
 var YEAR = mo===1 ? now.getFullYear()-1 : now.getFullYear();
 window.__xmas={on:ON, year:YEAR};
@@ -7919,7 +7919,7 @@ document.documentElement.classList.add('xmas');
 
 /* ---------- 文案 ---------- */
 var U={
- badge:{zh:'🎄 圣诞季限定 · 12/15 – 1/6',en:'🎄 Christmas season · Dec 15 – Jan 6',es:'🎄 Temporada navideña · 15 dic – 6 ene'},
+ badge:{zh:'🎄 圣诞季限定 · 12/14 – 1/6',en:'🎄 Christmas season · Dec 14 – Jan 6',es:'🎄 Temporada navideña · 14 dic – 6 ene'},
  start:{zh:'✦ 在这个冬天，重活一次',en:'✦ Live Again This Winter',es:'✦ Vuelve a vivir este invierno'},
  bxHd:{zh:'✦ 圣 诞 礼 物 盒 ✦',en:'✦ CHRISTMAS GIFT BOX ✦',es:'✦ CAJA DE REGALO NAVIDEÑA ✦'},
  bxT:{zh:'{age} 岁的圣诞节，门口多了一个礼物盒',en:'Christmas at {age}: a gift box on your doorstep',es:'Navidad a los {age} años: una caja de regalo en tu puerta'},
