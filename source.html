@@ -3917,7 +3917,7 @@ function renderEndScreen(){
   var pron=pronWord();
   $('endSummary').textContent=T('sum_life').replace('{name}',S.setup.name).replace('{age}',deathAge).replace('{goal}',goalName(S.setup.goal))
     +(goalAchieved()? T('sum_near').replace('{p}',pron) : T('sum_far').replace('{p}',pron))
-    +(S.flags.mars ? T('sum_mars').replace('{p}',pron).replace('{name}',S.setup.name) : '')
+    +(S.flags.mars ? T('sum_mars').split('{p}').join(pron).split('{name}').join(S.setup.name) : '')
     +T('sum_achv').replace('{a}',S.achv.length).replace('{h}',S.highlights.length);
   $('endMeta').textContent=T('meta_line').replace('{n}',pastLives.length+1).replace('{name}',S.setup.name).replace('{ver}',lifeGk()==='F'?T('version_f'):T('version_m'));
   $('endKv').innerHTML=[
