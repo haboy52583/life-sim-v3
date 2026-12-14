@@ -8578,11 +8578,16 @@ function renderDaily(){
 function wiCandidates(){
   if(!S||!S.snaps) return [];
   var ages=Object.keys(S.snaps).map(Number), seen={}, out=[];
-  cleanHL().slice().reverse().forEach(function(h){
-    if(out.length>=6||h.age<8||h.age>=currentRecord.age) return;
+  var pool=[], seenT={};
+  cleanHL().forEach(function(h){
+    if(h.age<8||h.age>=currentRecord.age) return;
     var a=ages.filter(function(x){ return x<=h.age; }).sort(function(p,q){ return q-p; })[0];
-    if(a==null||seen[a]) return; seen[a]=1; out.push({snap:a, age:h.age, text:highlightText(h)});
+    var t=highlightText(h);
+    if(a==null||seen[a]||seenT[t]) return; seen[a]=1; seenT[t]=1; pool.push({snap:a, age:h.age, text:t});
   });
+  /* spread choices across the whole life instead of only the last few years */
+  if(pool.length<=6) return pool;
+  for(var i=0;i<6;i++) out.push(pool[Math.round(i*(pool.length-1)/5)]);
   return out;
 }
 function openWhatIf(){
