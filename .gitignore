@@ -1,0 +1,5 @@
+dist/
+sim.html
+release/web-*/
+release/desktop/
+release/*.zip

@@ -2247,7 +2247,9 @@ var MusicEngine=(function(){
     ocean: {label:'海潮 · 氛围长音', bpm:54, swing:0, style:'ambient', voice:'pad', chords:[CH.Fmaj7,CH.Cmaj7,CH.Am7,CH.Em7], mel:[]},
     garden:{label:'小院 · 温暖拨弦', bpm:64, swing:0, style:'ambient', voice:'harp', chords:[CH.Cmaj7,CH.Fmaj7,CH.Am7,CH.Gadd], mel:[]},
     stars: {label:'星空 · 宇宙长音', bpm:50, swing:0, style:'ambient', voice:'bell', chords:[CH.Am9,CH.Fmaj7,CH.Cmaj7,CH.Em7], mel:[]},
-    piano: {label:'钢琴 · 安静独白', bpm:74, swing:0.03, style:'piano', chords:[CH.Cmaj7,CH.Am7,CH.Fmaj7,CH.Em7], mel:[C5,0,0,0,0,0,B4,0,0,0,0,0,A4,0,0,0]}
+    piano: {label:'钢琴 · 安静独白', bpm:74, swing:0.03, style:'piano', chords:[CH.Cmaj7,CH.Am7,CH.Fmaj7,CH.Em7], mel:[C5,0,0,0,0,0,B4,0,0,0,0,0,A4,0,0,0]},
+    /* v4.0 圣诞季：原创冬夜八音盒钢琴（代码合成，无任何现成曲目） */
+    snow:  {label:'冬夜 · 雪落八音盒', bpm:64, swing:0, style:'snow', chords:[CH.Fmaj7,CH.Cmaj7,CH.Dm7,CH.Gadd], mel:[A5,0,0,0,G5,0,E5,0,0,0,G5,0,C5,0,0,0]}
   };
   /* 长乐句变奏：每首曲子有 B 段旋律，4 小节 A + 4 小节 B 交替，整段约 1 分钟才回到开头；
      第 3 乐句起加入轻声和声与呼吸式减弱，循环点不再是几秒短旋律的生硬重复 */
@@ -2263,7 +2265,8 @@ var MusicEngine=(function(){
     jazz:[C5,0,0,0,A4,0,G4,0,E5,0,0,D5,0,C5,0,0,0],
     guo:[E5,0,G5,0,A5,0,G5,0,E5,0,D5,0,C5,0,D5,0,0],
     xian:[E5,0,0,0,D5,0,0,0,C5,0,0,0,A4,0,0,0,0],
-    piano:[A4,0,0,0,0,0,G4,0,0,0,0,0,E4*2,0,0,0,0]
+    piano:[A4,0,0,0,0,0,G4,0,0,0,0,0,E4*2,0,0,0,0],
+    snow:[E5,0,0,0,D5,0,C5,0,0,0,D5,0,G4*2,0,0,0]
   };
   var pluckCache={};
   function ensureCtx(){
@@ -2498,8 +2501,18 @@ var MusicEngine=(function(){
       step++; nextTime+=stepDur;
     }
   }
+  /* v4.0 冬夜八音盒：钟琴旋律 + 轻钢琴分解和弦 + 长音铺底，不加鼓 */
+  function scheduleSnow(cfg, s, t, stepDur){
+    var idx=s%16, bar=Math.floor(s/16)%4, chord=cfg.chords[bar];
+    var halfBar=Math.floor(s/16)%8, phrase=Math.floor(s/64);
+    if(idx===0){ ambPad(chord.slice(1,4), t, stepDur*16+1.2, 0.014); play808(chord[0], t, 0.05, stepDur*12); }
+    if(idx%4===2){ var pi=1+((idx/4)%(chord.length-1)); playRhodes(chord[pi], t, 0.04, 1.4); }
+    var melArr=(halfBar>=4 && MELB[track]) ? MELB[track] : cfg.mel, mel=melArr[idx];
+    if(mel){ playBell(mel, t, 0.05*(phrase%4===3?0.75:1)); if(phrase>=1 && idx%8===0) playBell(mel*0.75, t+stepDur*1.5, 0.018); }
+  }
   function scheduleStep(cfg, s, t, stepDur){
     if(cfg.style==='ambient'){ scheduleAmbient(cfg, s, t, stepDur); return; }
+    if(cfg.style==='snow'){ scheduleSnow(cfg, s, t, stepDur); return; }
     var idx=s%16, bar=Math.floor(s/16)%4;
     var st=t + (idx%2===1 ? cfg.swing*stepDur : 0); /* swing 摇摆 */
     var chord=cfg.chords[bar];
@@ -2575,6 +2588,8 @@ var MusicEngine=(function(){
       if(kind==='click'){ playHat(t, 0.06, false); playPluck(A4, t, 0.08, 0.5, 0.8); }
       else if(kind==='good'){ playPluck(E5, t, 0.10, 0.6, 1.2); playPluck(G5, t+0.11, 0.09, 0.6, 1.2); playKick(t, 0.14); }
       else if(kind==='achv'){ playBell(C4, t, 0.08); playSnare(t+0.02, 0.08, true); }
+      else if(kind==='bell'){ [G5,E5,C5].forEach(function(f,i){ playBell(f, t+i*0.09, 0.07); }); }
+      else if(kind==='jingle'){ for(var j=0;j<10;j++){ playBell([A5,G5,E5,D5][j%4]*(j%2?1:1.5), t+j*0.055+Math.random()*0.02, 0.035); playHat(t+j*0.055, 0.02, false); } }
     }
   };
 })();
@@ -2852,7 +2867,7 @@ var MATE_LINES={
  far:{zh:['我回海边工作啦，周末视频给你看我的新画！','我在老家开了小店，你回来一定来坐坐。','这边半夜了，还是想跟你说声晚安。','新机器人做好了，第一时间发视频给你！'],en:["I moved back to the coast — video call this weekend, I'll show you my new painting!","I opened a little shop back home. Visit when you're back!","It's midnight here — still wanted to say good night.","My new robot is done — sending you the video first!"],es:['He vuelto a la costa: videollamada el fin de semana, ¡te muestro mi nuevo cuadro!','Abrí una tiendita en mi pueblo. ¡Visítame cuando vuelvas!','Aquí es medianoche y aun así quería darte las buenas noches.','Mi robot nuevo está listo: ¡te mando el vídeo primero!']},
  mid:{zh:['孩子开始叛逆了，你们家怎么过来的？','体检报告出来了，咱们都得少熬夜了。','我在马德里开了家小餐馆，来了我请客！','公司裁员，我打算自己干了，给我出出主意？'],en:['My kid has hit the rebel years — how did you survive yours?','Checkup results are in. We all need to sleep earlier.','I opened a small restaurant in Madrid — dinner is on me!','Layoffs at work. I might go solo — any advice?'],es:['Mi hijo está en plena rebeldía, ¿cómo lo llevasteis?','Ya tengo el chequeo: todos a dormir antes.','Abrí un restaurante en Madrid, ¡invito yo!','Despidos en la empresa; quizá emprenda, ¿consejos?']},
  old:{zh:['今天下棋又赢了，明早公园老地方？','孙子教我用视频通话，你看看我这样拍对不对？','马德里的阳光很好，你什么时候再来？','把我们年轻时的照片整理成了相册，寄给你一份。'],en:['Won at chess again — usual park spot tomorrow?','My grandkid taught me video calls — am I holding it right?','The Madrid sun is lovely. When are you coming back?','I made an album of our young photos — mailing you a copy.'],es:['Gané otra vez al ajedrez, ¿mañana en el parque?','Mi nieto me enseñó las videollamadas, ¿lo hago bien?','El sol de Madrid está precioso, ¿cuándo vuelves?','Hice un álbum con nuestras fotos de jóvenes; te mando una copia.']},
- mars:{zh:['发射直播我们看了，为你尖叫了一整晚！','火星再远也别忘了我们——信号会慢，心不会。','¡Buen viaje! 全世界都在为你骄傲！','小机器人进了学校纪念展，名字写着我们四个。'],en:["We watched the launch live — we screamed for you all night!","Mars is far, but don't forget us. Signals lag; hearts don't.","¡Buen viaje! The whole world is proud of you!","My little robot is in the school exhibit — named after the four of us."],es:['¡Vimos el despegue en vivo y gritamos por ti toda la noche!','Marte está lejos, pero no nos olvides. La señal tarda; el corazón, no.','¡Buen viaje! ¡Todo el mundo está orgulloso de ti!','Mi robotito está en la exposición del colegio, con el nombre de los cuatro.']}
+ mars:{zh:['发射直播我们看了，为你尖叫了一整晚！','火星再远也别忘了我们——信号会慢，心不会。','一路顺风！全世界都在为你骄傲！','小机器人进了学校纪念展，名字写着我们四个。'],en:["We watched the launch live — we screamed for you all night!","Mars is far, but don't forget us. Signals lag; hearts don't.","Safe travels! The whole world is proud of you!","My little robot is in the school exhibit — named after the four of us."],es:['¡Vimos el despegue en vivo y gritamos por ti toda la noche!','Marte está lejos, pero no nos olvides. La señal tarda; el corazón, no.','¡Buen viaje! ¡Todo el mundo está orgulloso de ti!','Mi robotito está en la exposición del colegio, con el nombre de los cuatro.']}
 };
 var MATE_UI={
  zh:{hint:'先点一位同学，再点下方按钮互动。每季一次，聊完还能回一句。',replies:['哈哈，真的吗？','周末一起玩吧！','这件事只告诉你。'],replyRes:'你回了一句，{name}笑得更开心了——你们又近了一点。',pick:'已选中{name}，点下方按钮开始互动吧！',title:'👧🧒 同学们都在这儿',titleFar:'🌍 老同学 · 来自远方的消息',titleMars:'🚀 老同学 · 从地球发来的消息',count:'{n} 位同学',play:'🎈 一起玩',study:'📚 一起学习',chat:'💬 聊聊天',done:'这一季已经和同学互动过啦，下一季继续 ✨',bond:'💛 你和{name}成了好朋友！这份友谊，多年后还会回来敲门。',best:'💖 你和{name}成了挚友！毕业、远行、甚至启程去火星那天，TA都会在。',rel:['同学','朋友','好朋友','挚友'],res:{play:'你和{name}疯玩了一阵，笑声传出老远。',study:'你和{name}一起啃完了难题，击掌庆祝！',chat:'你和{name}聊了好久——{name}来自{origin}，{trait}。你们更懂彼此了。'},log:{play:'和{name}一起玩耍',study:'和{name}一起学习',chat:'和{name}聊天，听TA讲{origin}的故事'}},
@@ -6352,7 +6367,7 @@ renderWorldStrip(); renderZoneUI(); renderShareUI();
 'use strict';
 /* ---------- 配置（部署时改这里） ---------- */
 var CONFIG = window.LIFE_CONFIG || {
-  statsEndpoint: (location.protocol==='file:'?'':'/api'),          /* 例：'https://life-stats.你的子域.workers.dev' ；留空则不显示统计（绝不显示假数字） */
+  statsEndpoint: (window.LIFE_API || (location.protocol==='file:'?'':'/api')),          /* 例：'https://life-stats.你的子域.workers.dev' ；留空则不显示统计（绝不显示假数字） */
   musicFiles: [               /* 免版权音乐：放进 music/ 文件夹后填写；留空则只用内置合成音乐 */
     /* {id:'lofi1', icon:'🎧', name:{zh:'午后 Lo-Fi',en:'Afternoon Lo-Fi',es:'Lo-Fi de tarde'}, url:'music/lofi1.mp3'} */
   ],
@@ -6710,7 +6725,10 @@ function renderShareBox(){
 
 /* ================= 6. 统计：真实的游玩次数 / 在线人数（需配置后端，不造假数字） ================= */
 var visitorId=ls('vid'); if(!visitorId){ visitorId=Math.random().toString(36).slice(2)+Date.now().toString(36); ls('vid',visitorId); }
-function statsHit(ev){ if(!CONFIG.statsEndpoint) return; try{ navigator.sendBeacon ? navigator.sendBeacon(CONFIG.statsEndpoint+'/hit?e='+ev) : fetch(CONFIG.statsEndpoint+'/hit?e='+ev,{method:'POST',keepalive:true}); }catch(e){} }
+/* v4.2：渠道参数 ?src=xxx（只记渠道名，不记任何个人信息），整个会话沿用 */
+var SRC=(function(){ try{ var m=location.search.match(/[?&]src=([a-z0-9_-]{1,24})/i); if(m){ sessionStorage.setItem('lifesim_src',m[1].toLowerCase()); return m[1].toLowerCase(); } return sessionStorage.getItem('lifesim_src')||window.LIFE_SRC||''; }catch(e){ return window.LIFE_SRC||''; } })();
+function statsHit(ev){ if(!CONFIG.statsEndpoint) return; var u=CONFIG.statsEndpoint+'/hit?e='+ev+(SRC?'&src='+SRC:''); try{ navigator.sendBeacon ? navigator.sendBeacon(u) : fetch(u,{method:'POST',keepalive:true}); }catch(e){} }
+window.statsHit=statsHit; window.LIFE_CONFIG_RT=CONFIG;
 var ST_UI={zh:'🌍 已有 {p} 次人生被活过 · {o} 人正在玩',en:'🌍 {p} lives lived · {o} playing now',es:'🌍 {p} vidas vividas · {o} jugando ahora'};
 function statsPing(){
   if(!CONFIG.statsEndpoint) return;
@@ -6718,6 +6736,7 @@ function statsPing(){
     if(!j||j.plays==null) return;
     var el=document.getElementById('liveStats'); if(!el){ el=document.createElement('div'); el.id='liveStats'; el.className='live-stats'; var h=document.querySelector('.hero')||document.body; h.appendChild(el); }
     el.textContent=fmt(L3({zh:ST_UI.zh,en:ST_UI.en,es:ST_UI.es}),{p:Number(j.plays).toLocaleString(), o:Math.max(1,j.online|0)});
+    el.dataset.p=j.plays; el.dataset.o=Math.max(1,j.online|0); window.__ST_UI=ST_UI;
   }).catch(function(){});
 }
 statsPing(); setInterval(statsPing, 60000); statsHit('visit');
@@ -6883,7 +6902,7 @@ function shareReportLink(){
   var st=document.getElementById('reportStatus'), card=document.getElementById('lifeReportCard');
   if(!card) return;
   if(st) st.textContent=L3(U.making);
-  fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:card.innerHTML, title:document.getElementById('endTitle')?document.getElementById('endTitle').textContent:'', lang:LANG})})
+  fetch((window.LIFE_API||'/api')+'/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:card.innerHTML, title:document.getElementById('endTitle')?document.getElementById('endTitle').textContent:'', lang:LANG})})
    .then(function(r){ return r.json(); }).then(function(j){
      if(!j.id) throw 0;
      var url=location.origin+'/r/'+j.id;
@@ -6904,7 +6923,7 @@ var _al=window.applyLang; window.applyLang=function(){ var r=_al.apply(this, arg
 /* 打开 /r/ID：显示朋友的报告 */
 var m=location.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,16})$/);
 if(m){
-  fetch('/api/report?id='+m[1]).then(function(r){ return r.json(); }).then(function(j){
+  fetch((window.LIFE_API||'/api')+'/report?id='+m[1]).then(function(r){ return r.json(); }).then(function(j){
     if(j.lang && j.lang!==LANG && typeof applyLang==='function' && /^(zh|en|es)$/.test(j.lang)) applyLang(j.lang);
     var ov=document.getElementById('reportOverlay'); if(!ov) return;
     document.getElementById('reportTitle').textContent=L3(U.view);
@@ -7245,7 +7264,7 @@ function openFate(f, done){
       addLog(S.age, fmt(L(UI.diedLog),{age:S.age, n:L(f.n)}), true, {k:'raw'});
       burst('#5b1f1f'); document.body.classList.add('shake-scr');
       ov.innerHTML='<div class="ft-wrap ft-res" style="padding-top:12vh"><div class="bx-ic">🕯️</div><div class="ft-t">'+L(f.n)+'</div><p>'+L(UI.died)+'</p><button type="button" class="ft-go">'+L(UI.end)+'</button></div>';
-      ov.querySelector('.ft-go').onclick=function(){ document.body.classList.remove('shake-scr'); ov.remove(); busy=false; S.lifespan=S.age; die(); };
+      ov.querySelector('.ft-go').onclick=function(){ document.body.classList.remove('shake-scr'); ov.remove(); busy=false; S.lifespan=S.age; S._fateDied=true; die(); };
       return;
     }
     applyAll(e); burst(o.grave?'#f5b301':'#8aa0b0');
@@ -7335,12 +7354,12 @@ function fmt(s,o){ return s.replace(/\{(\w+)\}/g,function(_,k){ return o[k]!=nul
 function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 var tok; try{ tok=localStorage.getItem('life_tok'); if(!tok){ var a=new Uint8Array(18); crypto.getRandomValues(a); tok=Array.from(a,function(x){return ('0'+x.toString(16)).slice(-2);}).join(''); localStorage.setItem('life_tok',tok); } }catch(e){ return; }
 var me={coins:100,lives:0,bet:null};
-function api(path,body){ return fetch('/api/'+path+(body?'':'?t='+tok),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({tok:tok},body))}:{}).then(function(r){ return r.json(); }); }
+function api(path,body){ return fetch((window.LIFE_API||'/api')+'/'+path+(body?'':'?t='+tok),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({tok:tok},body))}:{}).then(function(r){ return r.json(); }); }
 var U={
  coins:{zh:'人生币',en:'Life Coins',es:'Monedas de vida'},
  open:{zh:'🏆 排行榜',en:'🏆 Leaderboard',es:'🏆 Clasificación'},
  tabs:{score:{zh:'总分',en:'Score',es:'Puntos'},age:{zh:'长寿',en:'Longevity',es:'Longevidad'},wealth:{zh:'财富',en:'Wealth',es:'Riqueza'},coins:{zh:'人生币',en:'Coins',es:'Monedas'}},
- week:{zh:'本周',en:'This week',es:'Esta semana'}, all:{zh:'总榜',en:'All time',es:'Histórico'},
+ week:{zh:'本周',en:'This week',es:'Esta semana'}, all:{zh:'总榜',en:'All time',es:'Histórico'}, today:{zh:'今日人生',en:'Daily Life',es:'Vida del día'},
  empty:{zh:'还没有人上榜，你来做第一个。',en:'Nobody here yet. Be the first.',es:'Aún no hay nadie. Sé el primero.'},
  yrs:{zh:'岁',en:'y',es:' años'}, lives:{zh:'世',en:' lives',es:' vidas'},
  endT:{zh:'🏆 这一世的成绩',en:'🏆 How this life ranks',es:'🏆 Tu puesto en esta vida'},
@@ -7389,12 +7408,12 @@ function pendingBar(){ var c=chip(); if(me.bet) c.textContent=fmt(L(U.pending),{
 function board(k,p){
   var ov=document.getElementById('lbOv'); if(!ov){ ov=document.createElement('div'); ov.id='lbOv'; ov.className='lb-ov'; ov.onclick=function(e){ if(e.target===ov) ov.remove(); }; document.body.appendChild(ov); }
   var tabs=['score','age','wealth','coins'].map(function(t){ return '<button type="button" data-k="'+t+'" class="'+(t===k?'on':'')+'">'+L(U.tabs[t])+'</button>'; }).join('');
-  var per=k==='coins'?'':'<div class="lb-per"><button type="button" data-p="week" class="'+(p==='week'?'on':'')+'">'+L(U.week)+'</button><button type="button" data-p="all" class="'+(p==='all'?'on':'')+'">'+L(U.all)+'</button></div>';
+  var per=k==='coins'?'':'<div class="lb-per"><button type="button" data-p="today" class="'+(p==='today'?'on':'')+'">'+L(U.today)+'</button><button type="button" data-p="week" class="'+(p==='week'?'on':'')+'">'+L(U.week)+'</button><button type="button" data-p="all" class="'+(p==='all'?'on':'')+'">'+L(U.all)+'</button></div>';
   ov.innerHTML='<div class="lb-box"><div class="lb-hd"><h3>'+L(U.open)+'</h3><button type="button" class="lb-x" aria-label="Close">✕</button></div><div class="lb-tabs">'+tabs+'</div>'+per+'<div class="lb-list">…</div></div>';
   ov.querySelector('.lb-x').onclick=function(){ ov.remove(); };
   ov.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ board(b.dataset.k,p); }; });
   ov.querySelectorAll('[data-p]').forEach(function(b){ b.onclick=function(){ board(k,b.dataset.p); }; });
-  fetch('/api/board?k='+k+'&p='+p).then(function(r){ return r.json(); }).then(function(j){
+  fetch((window.LIFE_API||'/api')+'/board?k='+k+'&p='+p).then(function(r){ return r.json(); }).then(function(j){
     var rows=j.rows||[], medal=['🥇','🥈','🥉'];
     var h=rows.length?rows.map(function(r,i){
       var v, sub;
@@ -7439,7 +7458,8 @@ window.renderEndScreen=function(){
     var p=document.createElement('div'); p.className='panel lb-end'; p.id='lbEnd'; p.innerHTML='<h2>'+L(U.endT)+'</h2><div class="lb-res">…</div><button type="button" class="btn big" style="width:100%;margin-top:10px">'+L(U.open)+'</button>';
     p.querySelector('button').onclick=function(){ board('score','week'); };
     sp.parentNode.insertBefore(p, sp);
-    var send = S._lbSent ? Promise.resolve(S._lbRes) : api('result',{name:currentRecord.name, gk:currentRecord.gk, age:currentRecord.age, score:currentRecord.score, grade:currentRecord.grade, tid:currentRecord.titleId, wealth:Math.round(S.stats.wealth)});
+    if(S._whatifFrom){ p.remove(); return r; } /* v4.2「如果当初」重来的人生不进排行榜 */
+    var send = S._lbSent ? Promise.resolve(S._lbRes) : api('result',{name:currentRecord.name, gk:currentRecord.gk, age:currentRecord.age, score:currentRecord.score, grade:currentRecord.grade, tid:currentRecord.titleId, wealth:Math.round(S.stats.wealth), daily:S.daily||''});
     S._lbSent=true;
     send.then(function(j){
       S._lbRes=j; if(!j||j.coins==null){ p.querySelector('.lb-res').textContent='—'; return; }
@@ -7859,6 +7879,815 @@ window.nextSeason=function(){
 window.__ENC=ENC;
 })();
 
+</script>
+<script>
+/* ===== v4.1 修复：切换语言时，首页在线统计条跟着换语言（原来会残留上一种语言） ===== */
+(function(){
+'use strict';
+function rerender(){ var el=document.getElementById('liveStats'), U=window.__ST_UI; if(!el||!U||el.dataset.p==null) return;
+  el.textContent=(U[LANG]||U.zh).replace('{p}',Number(el.dataset.p).toLocaleString()).replace('{o}',el.dataset.o); }
+var _al=window.applyLang;
+if(_al) window.applyLang=applyLang=function(){ var r=_al.apply(this,arguments); try{ rerender(); }catch(e){} return r; };
+})();
+</script>
+<script>
+/* ===== v4.0 圣诞季：12/15–1/6 自动开启；?xmas=1 强制开启、?xmas=0 强制关闭 =====
+   雪夜首页 · 原创八音盒曲 · 按年龄的圣诞事件 · 圣诞礼物盒 · 限定称号 · 限定成就
+   活动外整段直接 return，不留任何圣诞内容 */
+(function(){
+'use strict';
+function L(o){ return (o&&(o[LANG]||o.zh))||''; }
+function fmt(s,o){ return String(s).replace(/\{(\w+)\}/g,function(_,k){ return o[k]!=null?o[k]:''; }); }
+function rnd(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+var qx=null; try{ qx=new URLSearchParams(location.search).get('xmas'); }catch(e){}
+var now=new Date(), mo=now.getMonth()+1, dd=now.getDate();
+var inWindow=(mo===12&&dd>=15)||(mo===1&&dd<=6);
+var ON = qx==='1' ? true : (qx==='0' ? false : inWindow);
+var YEAR = mo===1 ? now.getFullYear()-1 : now.getFullYear();
+window.__xmas={on:ON, year:YEAR};
+if(!ON) return;
+document.documentElement.classList.add('xmas');
+
+/* ---------- 文案 ---------- */
+var U={
+ badge:{zh:'🎄 圣诞季限定 · 12/15 – 1/6',en:'🎄 Christmas season · Dec 15 – Jan 6',es:'🎄 Temporada navideña · 15 dic – 6 ene'},
+ start:{zh:'✦ 在这个冬天，重活一次',en:'✦ Live Again This Winter',es:'✦ Vuelve a vivir este invierno'},
+ bxHd:{zh:'✦ 圣 诞 礼 物 盒 ✦',en:'✦ CHRISTMAS GIFT BOX ✦',es:'✦ CAJA DE REGALO NAVIDEÑA ✦'},
+ bxT:{zh:'{age} 岁的圣诞节，门口多了一个礼物盒',en:'Christmas at {age}: a gift box on your doorstep',es:'Navidad a los {age} años: una caja de regalo en tu puerta'},
+ tap:{zh:'点一下，拆开它',en:'Tap to unwrap',es:'Toca para abrirla'},
+ ok:{zh:'收下这份礼物 ✦',en:'Keep it ✦',es:'Quedártelo ✦'},
+ rar:[{zh:'普通',en:'COMMON',es:'COMÚN'},{zh:'稀有',en:'RARE',es:'RARA'},{zh:'史诗',en:'EPIC',es:'ÉPICA'},{zh:'传说',en:'LEGENDARY',es:'LEGENDARIA'},{zh:'诅咒',en:'CURSED',es:'MALDITA'}],
+ bxLog:{zh:'拆开圣诞礼物盒：{n}（{r}）',en:'You unwrapped a Christmas gift box: {n} ({r})',es:'Abriste una caja de regalo navideña: {n} ({r})'},
+ limited:{zh:'🎄 {y} 圣诞限定',en:'🎄 Christmas {y} Limited',es:'🎄 Edición Navidad {y}'},
+ quiet:{zh:'🎄 又一个圣诞节，和家人一起安安静静地过了。',en:'🎄 Another quiet Christmas at home with family.',es:'🎄 Otra Navidad tranquila en casa, en familia.'},
+ track:{zh:'冬夜 · 雪落八音盒',en:'Winter Night · Snowfall Music Box',es:'Noche de invierno · Caja de música'},
+ trackD:{zh:'圣诞季限定 · 原创钢琴与钟琴',en:'Christmas season only · original piano & bells',es:'Solo en Navidad · piano y campanitas originales'}
+};
+var XTITLES={
+ santa:{ic:'🎅',n:{zh:'最温暖的圣诞老人',en:'The Warmest Santa',es:'El Papá Noel más cálido'}},
+ reunion:{ic:'🌨️',n:{zh:'在雪夜里重逢的人',en:'Reunited on a Snowy Night',es:'Reencuentro en una noche de nieve'}},
+ home:{ic:'🏠',n:{zh:'年年回家过圣诞的人',en:'Home Every Christmas',es:'En casa cada Navidad'}}
+};
+
+/* ---------- 样式 ---------- */
+var css=document.createElement('style');
+css.textContent=
+'html.xmas #screen-create .hero{position:relative;overflow:hidden;border-radius:26px;padding:30px 14px 34px;margin-bottom:6px;background:linear-gradient(180deg,#141d36 0%,#25305a 55%,#3f3a5e 100%);color:#fbf4e4;box-shadow:0 10px 40px rgba(20,25,50,.25)}'+
+'html.xmas #screen-create .hero>*{position:relative;z-index:2}'+
+'html.xmas #screen-create .hero h1{color:#fff8ea;text-shadow:0 2px 18px rgba(255,214,140,.35)}'+
+'html.xmas #screen-create .hero p,html.xmas #screen-create .hero p b{color:#f1e6cf!important}'+
+'html.xmas #screen-create .hero:after{content:"";position:absolute;left:-5%;right:-5%;bottom:-18px;height:46px;z-index:1;background:#fbfbff;border-radius:50% 50% 0 0/100% 100% 0 0;box-shadow:0 -4px 14px rgba(255,255,255,.35)}'+
+'#xmSnow{position:absolute!important;inset:0;z-index:1!important;pointer-events:none;width:100%;height:100%}'+
+'.xm-lights{position:absolute!important;left:0;right:0;top:0;height:26px;z-index:3!important;pointer-events:none;display:flex;justify-content:space-around;align-items:flex-start}'+
+'.xm-lights:before{content:"";position:absolute;left:0;right:0;top:4px;height:14px;border-bottom:1.5px solid rgba(255,255,255,.28);border-radius:0 0 50% 50%/0 0 100% 100%}'+
+'.xm-lights i{position:relative;top:8px;width:8px;height:12px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:xmTw 2.4s ease-in-out infinite;animation-delay:var(--d)}'+
+'.xm-lights i:nth-child(odd){top:12px}'+
+'@keyframes xmTw{0%,100%{opacity:1}50%{opacity:.35}}'+
+'.xm-hat{position:relative;display:inline-block}.xm-hat svg{position:absolute;left:-.42em;top:-.5em;width:.78em;height:.78em;transform:rotate(-22deg);pointer-events:none}'+
+'.xm-badge{display:inline-block;margin:2px 0 8px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.04em;background:rgba(255,255,255,.12);color:#ffe3b0;border:1px solid rgba(255,227,176,.35)}'+
+'html.xmas #btnStart{background:linear-gradient(90deg,#b8322a,#d9a441 55%,#2f7a4f);color:#fff;box-shadow:0 6px 22px rgba(184,50,42,.28)}'+
+'.xm-snowfx{position:fixed;left:50%;top:45%;z-index:190;pointer-events:none;color:#fff;font-size:var(--s);text-shadow:0 0 8px rgba(180,220,255,.9);animation:xmFly 1.6s cubic-bezier(.15,.7,.3,1) forwards}'+
+'@keyframes xmFly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}'+
+'.bx-ov.xm-ov{background:radial-gradient(circle at 50% 40%,rgba(40,70,120,.86),rgba(8,12,30,.95))}'+
+'.xm-title{display:inline-flex;align-items:center;gap:8px;margin:8px auto 0;padding:6px 14px;border-radius:999px;background:linear-gradient(90deg,#b8322a,#2f7a4f);color:#fff;font-weight:800;font-size:14px;box-shadow:0 4px 16px rgba(184,50,42,.25)}'+
+'.xm-title small{font-weight:600;opacity:.9;font-size:12px;padding-left:8px;border-left:1px solid rgba(255,255,255,.45)}'+
+'@media (prefers-reduced-motion:reduce){.xm-lights i{animation:none}}';
+document.head.appendChild(css);
+
+/* ---------- 首页：灯串、圣诞帽、徽标、按钮文案、雪 ---------- */
+var HAT='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50 C14 30 28 10 46 8 C52 8 56 14 54 20 C50 16 44 18 40 24 C36 32 34 42 34 50 Z" fill="#c8362c"/><path d="M6 48 Q30 40 56 48 L56 56 Q30 50 6 56 Z" fill="#fbf7f0"/><circle cx="55" cy="21" r="6" fill="#fbf7f0"/></svg>';
+function decorateHero(){
+  var hero=document.querySelector('#screen-create .hero'); if(!hero) return;
+  if(!hero.querySelector('.xm-lights')){
+    var li=document.createElement('div'); li.className='xm-lights'; li.setAttribute('aria-hidden','true');
+    var cols=['#ffcf6b','#ff7a6b','#8fe3a8','#8fc8ff','#ffd2f0'], h='';
+    for(var i=0;i<22;i++) h+='<i style="--c:'+cols[i%cols.length]+';--d:'+(i*0.17%2.4).toFixed(2)+'s"></i>';
+    li.innerHTML=h; hero.insertBefore(li, hero.firstChild);
+  }
+  if(!hero.querySelector('#xmSnow')){ var cv=document.createElement('canvas'); cv.id='xmSnow'; cv.setAttribute('aria-hidden','true'); hero.insertBefore(cv, hero.firstChild); startSnow(cv); }
+  var ht=document.getElementById('heroTitle');
+  if(ht && !ht.querySelector('.xm-hat')){
+    var txt=ht.firstChild;
+    if(txt && txt.nodeType===3 && txt.nodeValue){
+      var first=txt.nodeValue.charAt(0), sp=document.createElement('span'); sp.className='xm-hat'; sp.textContent=first;
+      sp.insertAdjacentHTML('beforeend',HAT); txt.nodeValue=txt.nodeValue.slice(1); ht.insertBefore(sp, txt);
+    }
+  }
+  var bd=hero.querySelector('.xm-badge');
+  if(!bd){ bd=document.createElement('div'); bd.className='xm-badge'; ht&&ht.parentNode.insertBefore(bd, ht.nextSibling); }
+  bd.textContent=L(U.badge);
+}
+function startSnow(cv){
+  var ctx=cv.getContext('2d'); if(!ctx) return;
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var flakes=[], W=0, H=0, dpr=Math.min(2,window.devicePixelRatio||1), N=reduce?18:70;
+  function size(){ W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+  size(); window.addEventListener('resize', size);
+  for(var i=0;i<N;i++) flakes.push({x:Math.random(),y:Math.random(),r:0.8+Math.random()*2.4,v:0.15+Math.random()*0.5,w:Math.random()*6.28});
+  function frame(){
+    requestAnimationFrame(frame);
+    if(document.hidden || !cv.offsetParent) return;
+    if(cv.clientWidth!==W||cv.clientHeight!==H) size();
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='rgba(255,255,255,.88)';
+    for(var i=0;i<flakes.length;i++){ var f=flakes[i];
+      if(!reduce){ f.y+=f.v/H*1.6; f.w+=0.012; }
+      if(f.y>1.02){ f.y=-0.02; f.x=Math.random(); }
+      ctx.beginPath(); ctx.arc(f.x*W+Math.sin(f.w)*8, f.y*H, f.r, 0, 6.283); ctx.fill(); }
+  }
+  frame();
+}
+I18N.zh.btn_start=U.start.zh; I18N.en.btn_start=U.start.en; I18N.es.btn_start=U.start.es;
+function refreshStartBtn(){ var b=document.getElementById('btnStart'); if(b) b.textContent=T('btn_start'); }
+var _applyLang=window.applyLang;
+if(_applyLang) window.applyLang=applyLang=function(){ var r=_applyLang.apply(this,arguments); try{ decorateHero(); refreshStartBtn(); renderXTitle(); }catch(e){} return r; };
+
+/* ---------- 音乐：选曲里加入原创冬夜八音盒；冬季默认播放 ---------- */
+try{
+  if(typeof TRACK_I18N!=='undefined'){ TRACK_I18N.en=TRACK_I18N.en||{}; TRACK_I18N.es=TRACK_I18N.es||{}; TRACK_I18N.en.snow=U.track.en; TRACK_I18N.es.snow=U.track.es; }
+  if(typeof TRACK_ZH!=='undefined') TRACK_ZH.snow=U.track.zh;
+  if(typeof MUSIC_ORDER!=='undefined' && MUSIC_ORDER.indexOf('snow')<0) MUSIC_ORDER.unshift('snow');
+  if(typeof MUSIC_UI!=='undefined') ['zh','en','es'].forEach(function(l){ if(MUSIC_UI[l]&&MUSIC_UI[l].items) MUSIC_UI[l].items.snow=['❄️',U.track[l],U.trackD[l]]; });
+}catch(e){}
+var _refreshMusic=window.refreshMusic;
+if(_refreshMusic) window.refreshMusic=refreshMusic=function(){
+  if(S && !S.dead && !MusicEngine.manual && S.season===3 && !onMars() && S.stats.energy>14 && S.stats.stress<82){ MusicEngine.autoTrack('snow'); return; }
+  return _refreshMusic.apply(this,arguments);
+};
+try{ if(!MusicEngine.manual) MusicEngine.autoTrack('snow'); }catch(e){}
+
+/* ---------- 按年龄的圣诞事件（挂进节日系统，season:99 不会被原有逻辑随机抽到） ---------- */
+/* 选项扩展字段：fam 陪伴家人一次 · gift 送给陌生人的份数 · santa 扮一次圣诞老人 · flag 记下的标记 */
+var XE=[
+ {id:'xm_child', icon:'🎄', decor:'⭐', season:99, track:'snow', g:'child', when:function(){ return S.age>=4&&S.age<=12; },
+  name:{zh:'平安夜',en:'Christmas Eve',es:'Nochebuena'},
+  text:{zh:'🎄 平安夜。妈妈把一个用彩色玻璃纸包着的大苹果放在你枕边，说吃了平平安安。可你心里惦记着另一件事：今晚，圣诞老人真的会来吗？',en:'🎄 Christmas Eve. You leave cookies by the window and promise to go straight to sleep. You have no intention of sleeping. Will someone really come tonight?',es:'🎄 Nochebuena. Dejas galletas junto a la ventana y prometes dormirte enseguida. No piensas dormirte. ¿De verdad vendrá alguien esta noche?'},
+  c:[{fam:1,e:{happy:5,creativity:2,energy:-2},x:{zh:'假装睡着，眯着眼偷看',en:'Pretend to sleep and peek',es:'Fingir que duermes y espiar'},r:{zh:'半夜，一个熟悉的身影蹑手蹑脚地放下礼物——是爸爸。你没拆穿，把这个秘密守了很多年。',en:'Around midnight a familiar shape tiptoes in with a parcel. It is Dad. You never let on, and you keep that secret for years.',es:'A medianoche, una silueta conocida entra de puntillas con un paquete. Es papá. Nunca dices nada y guardas ese secreto durante años.'}},
+     {fam:1,e:{happy:4,social:2,charm:2},x:{zh:'写张卡片，也给圣诞老人留一份礼物',en:'Write a card and leave a present for Santa too',es:'Escribir una tarjeta y dejarle también un regalo a Papá Noel'},r:{zh:'第二天早上，卡片背面多了一行字：“谢谢你，我也会记得你。”字迹很像妈妈。',en:'In the morning there is a new line on the back of your card: “Thank you. I will remember you too.” The handwriting looks a lot like Mom’s.',es:'Por la mañana, tu tarjeta tiene una línea nueva: «Gracias. Yo también me acordaré de ti». La letra se parece mucho a la de mamá.'}}]},
+ {id:'xm_teen', icon:'🎁', decor:'❄️', season:99, track:'snow', g:'teen', when:function(){ return S.age>=13&&S.age<=17; },
+  name:{zh:'交换礼物',en:'Gift Swap',es:'Intercambio de regalos'},
+  text:{zh:'🎁 班里抽签交换礼物。你精心包好的礼物送了出去，却在课桌里摸到一张没署名的贺卡，上面画着一个歪歪扭扭的雪人——你认得那个笔迹。',en:'🎁 Secret gift swap at school. Yours went out perfectly wrapped. Then you find an unsigned card in your desk with a lopsided snowman on it, and you know that handwriting.',es:'🎁 Intercambio de regalos en clase. El tuyo salió envuelto a la perfección. Luego encuentras en tu pupitre una tarjeta sin firma con un muñeco de nieve torcido, y reconoces esa letra.'},
+  c:[{e:{happy:6,charm:3,stress:-2},x:{zh:'回一张卡片，也不署名',en:'Write one back, unsigned too',es:'Responder con otra tarjeta, también sin firma'},r:{zh:'你们谁都没说破。那个冬天，课桌里多了很多张画着雪人的纸条。',en:'Neither of you says a word. That winter, a lot of snowman notes find their way between your desks.',es:'Nadie dice nada. Ese invierno, muchas notas con muñecos de nieve viajan entre vuestros pupitres.'}},
+     {e:{happy:2,intel:2,creativity:2},x:{zh:'把卡片夹进日记本，假装什么都没发生',en:'Tuck it into your diary and act like nothing happened',es:'Guardarla en tu diario y hacer como si nada'},r:{zh:'很多年后整理旧物，卡片掉了出来。雪人还是歪的，你的心还是跳了一下。',en:'Years later, clearing out old boxes, the card slips out. The snowman is still lopsided, and your heart still skips.',es:'Años después, ordenando cajas viejas, la tarjeta se cae. El muñeco sigue torcido y el corazón todavía te da un vuelco.'}},
+     {gift:3,e:{happy:4,social:3,wealth:-2},x:{zh:'攒下零花钱，给福利院的小朋友买一袋礼物',en:'Spend your pocket money on gifts for the kids at the shelter',es:'Gastar tu paga en regalos para los niños del albergue'},r:{zh:'你一个人提着一大袋东西坐公交过去。回来的路上，你觉得自己好像长大了一点。',en:'You ride the bus there with a huge bag on your lap. On the way back, you feel a little older.',es:'Vas en el autobús con una bolsa enorme en las rodillas. De vuelta, te sientes un poco mayor.'}}]},
+ {id:'xm_away', icon:'🏙️', decor:'✨', season:99, track:'snow', g:'young', when:function(){ return S.age>=18&&S.age<=35&&!S.flags.married&&!S.flags.inLove; },
+  name:{zh:'异乡的平安夜',en:'Christmas Far from Home',es:'Navidad lejos de casa'},
+  text:{zh:'🏙️ 一个人在外地过的平安夜。商场门口的灯亮得晃眼，街上全是成双成对的人。妈妈发来消息：“吃苹果了没？”',en:'🏙️ Christmas in a new city, far from home. Every window is lit and every table looks full. Your phone buzzes: Mom, asking if you have eaten.',es:'🏙️ Navidad lejos de casa, en una ciudad nueva. Todas las ventanas están encendidas y todas las mesas parecen llenas. Vibra el móvil: tu madre pregunta si ya cenaste.'},
+  c:[{e:{happy:6,social:5,wealth:-2},x:{zh:'叫上同样回不了家的朋友，一起吃火锅',en:'Round up friends who could not get home either and cook together',es:'Reunir a amigos que tampoco pudieron volver y cocinar juntos'},r:{zh:'小小的出租屋挤了六个人，锅里咕嘟咕嘟冒着泡。有人举起杯子：敬回不去的家，也敬眼前这一桌。',en:'Six people squeeze into a tiny apartment. Someone burns the potatoes and nobody cares. For one night, it feels like family.',es:'Seis personas en un piso diminuto. Alguien quema las patatas y a nadie le importa. Por una noche, se siente como una familia.'}},
+     {gift:2,e:{happy:5,social:2,wealth:-1},x:{zh:'给楼下的外卖小哥和保安大叔各送一杯热奶茶',en:'Bring hot drinks to the delivery rider and the night guard downstairs',es:'Llevar algo caliente al repartidor y al guardia de noche'},r:{zh:'保安大叔愣了一下，然后笑得满脸褶子：“你也平平安安啊。”',en:'The guard blinks, then grins. “Merry Christmas to you too, kid.”',es:'El guardia se queda un momento sorprendido y luego sonríe: «Feliz Navidad a ti también».'}},
+     {fam:1,e:{happy:4,stress:-4},x:{zh:'跟家里视频，陪爸妈“一起”吃顿饭',en:'Video-call home and “have dinner” with your parents',es:'Hacer una videollamada y «cenar» con tus padres'},r:{zh:'屏幕那头，爸爸把镜头对准桌上那盘你最爱吃的菜：“给你留着呢。”',en:'Dad points the camera at your favorite dish on the table. “We saved you some.”',es:'Papá enfoca tu plato favorito en la mesa: «Te guardamos un poco».'}}]},
+ {id:'xm_love', icon:'✨', decor:'💫', season:99, track:'snow', g:'young', when:function(){ return S.age>=18&&S.age<=45&&S.flags.inLove&&!S.flags.married; },
+  name:{zh:'一起看灯',en:'Under the Lights',es:'Bajo las luces'},
+  text:{zh:'✨ 平安夜，你们挤在步行街看灯。商场门口那棵巨大的圣诞树亮起来的一瞬间，人群一阵欢呼，TA 悄悄握紧了你的手。',en:'✨ Christmas Eve. You walk through the light displays together, breath fogging in the cold. When the big tree in the square lights up, the crowd cheers, and a hand finds yours.',es:'✨ Nochebuena. Paseáis juntos entre las luces, con el aliento empañado por el frío. Cuando se enciende el gran árbol de la plaza, la gente aplaude y una mano busca la tuya.'},
+  c:[{flag:'xmasPropose',e:{happy:10,charm:3,stress:-3},x:{zh:'在树下拿出准备了很久的戒指',en:'Take out the ring you have been carrying for weeks',es:'Sacar el anillo que llevas semanas guardando'},r:{zh:'周围的人起哄起来。TA 笑着笑着就哭了，用力点了点头。后来每年平安夜，你们都会回来看这棵树。',en:'Strangers around you start cheering. Your partner laughs, then cries, then nods hard. Every Christmas Eve after that, the two of you come back to see this tree.',es:'La gente alrededor empieza a aplaudir. Tu pareja ríe, luego llora, y asiente con fuerza. Desde entonces, cada Nochebuena volvéis a ver este árbol.'}},
+     {fam:1,e:{happy:6,stress:-5,health:1},x:{zh:'买两杯热饮，慢慢走回家',en:'Buy two hot drinks and walk home slowly',es:'Comprar dos bebidas calientes y volver a casa despacio'},r:{zh:'路很长，你们一点也不着急。',en:'It is a long walk. Neither of you hurries.',es:'El camino es largo. Nadie tiene prisa.'}}]},
+ {id:'xm_couple', icon:'🕯️', decor:'🎄', season:99, track:'snow', g:'young', when:function(){ return S.age>=22&&S.age<=59&&S.flags.married&&!S.flags.hasChild; },
+  name:{zh:'两个人的平安夜',en:'Christmas for Two',es:'Navidad para dos'},
+  text:{zh:'🕯️ 结婚后的又一个平安夜。你们把小桌子搬到窗边，一边涮火锅，一边看楼下商场的灯一盏一盏亮起来。',en:'🕯️ Another Christmas Eve as a married couple. You drag the little table to the window and eat by the glow of the city lights.',es:'🕯️ Otra Nochebuena de casados. Arrastráis la mesita junto a la ventana y cenáis con el brillo de las luces de la ciudad.'},
+  c:[{fam:1,e:{happy:6,social:2},x:{zh:'翻出刚认识时的照片，一张张看',en:'Dig out photos from when you first met',es:'Sacar las fotos de cuando os conocisteis'},r:{zh:'照片里的两个人又瘦又傻。你们笑到肚子疼。',en:'The two people in those photos look so young and so silly. You laugh until it hurts.',es:'Las dos personas de esas fotos parecen tan jóvenes y tan tontas. Os reís hasta que duele.'}},
+     {fam:1,e:{happy:5,charm:2,wealth:-3},x:{zh:'拿出偷偷准备了好几周的礼物',en:'Bring out the gift you have hidden for weeks',es:'Sacar el regalo que llevas semanas escondiendo'},r:{zh:'TA 拆开盒子，愣了好一会儿：“你怎么知道我想要这个？”你没说，你只是一直在听。',en:'They open the box and go quiet. “How did you know?” You did not guess. You were just listening.',es:'Abre la caja y se queda en silencio. «¿Cómo lo sabías?». No lo adivinaste; simplemente escuchabas.'}}]},
+ {id:'xm_santa', icon:'🎅', decor:'🎁', season:99, track:'snow', g:'mid', when:function(){ return S.age>=26&&S.age<=59&&S.flags.hasChild; },
+  name:{zh:'扮一回圣诞老人',en:'Playing Santa',es:'Hacer de Papá Noel'},
+  text:{zh:'🎅 你在孩子书包里翻到一封写给圣诞老人的信：“我想要一只会说话的恐龙，还想要爸爸妈妈不吵架。”',en:'🎅 In your kid’s backpack you find a letter to Santa: “I want a dinosaur that talks. And I want Mom and Dad to stop fighting.”',es:'🎅 En la mochila de tu peque encuentras una carta para Papá Noel: «Quiero un dinosaurio que hable. Y que papá y mamá no se peleen».'},
+  c:[{fam:1,santa:1,e:{happy:8,social:3,energy:-3},x:{zh:'半夜粘上白胡子，扮一回圣诞老人',en:'Glue on a white beard and play Santa at midnight',es:'Pegarte una barba blanca y hacer de Papá Noel a medianoche'},r:{zh:'孩子半夜醒了，揉着眼睛小声喊：“圣诞老人？！”你差点笑场。那一晚，全家都睡得很香。',en:'Your kid wakes, rubs their eyes and whispers, “Santa?!” You nearly crack up. Everyone sleeps well that night.',es:'Tu peque se despierta, se frota los ojos y susurra: «¿Papá Noel?». Casi se te escapa la risa. Esa noche toda la casa duerme bien.'}},
+     {fam:1,e:{happy:5,stress:-6,social:2},x:{zh:'把第二个愿望当真：和另一半好好谈一次',en:'Take the second wish seriously and have a real talk at home',es:'Tomarte en serio el segundo deseo y hablar de verdad en casa'},r:{zh:'你们聊到很晚。第二天早上，孩子发现爸爸妈妈一起在厨房做早饭。',en:'You talk late into the night. In the morning, your kid finds both parents making breakfast together.',es:'Habláis hasta tarde. Por la mañana, tu peque encuentra a los dos haciendo el desayuno juntos.'}}]},
+ {id:'xm_work', icon:'💼', decor:'🌃', season:99, track:'snow', g:'mid', when:function(){ return S.age>=28&&S.age<=59; },
+  name:{zh:'加班的平安夜',en:'Working Late on Christmas Eve',es:'Trabajando en Nochebuena'},
+  text:{zh:'💼 平安夜九点，你还在公司。家族群里弹出一张照片：一大桌菜，中间留着一个空位。',en:'💼 Nine p.m. on Christmas Eve and you are still at the office. The family chat pings: a photo of a full table, one empty chair.',es:'💼 Las nueve de la noche en Nochebuena y sigues en la oficina. Llega una foto al grupo familiar: la mesa llena y una silla vacía.'},
+  c:[{fam:1,e:{happy:6,stress:-5,wealth:-3,fame:-2},x:{zh:'合上电脑，打车回家',en:'Close the laptop and grab a cab home',es:'Cerrar el portátil y coger un taxi a casa'},r:{zh:'你推门进去，大家刚好举起杯。那个空位上，碗筷一直摆着。',en:'You walk in just as everyone raises a glass. Your plate was set the whole time.',es:'Entras justo cuando todos levantan la copa. Tu plato estuvo servido todo el tiempo.'}},
+     {e:{wealth:6,fame:3,stress:6,happy:-3},x:{zh:'把活干完，再给家里打个电话',en:'Finish the work, then call home',es:'Terminar el trabajo y luego llamar a casa'},r:{zh:'项目按时交了。电话里妈妈说没事，可你听见那头的笑声，心里空了一块。',en:'The project ships on time. Mom says it is fine, but you hear the laughter behind her and something in you goes quiet.',es:'El proyecto sale a tiempo. Mamá dice que no pasa nada, pero oyes las risas de fondo y algo se te queda en silencio.'}},
+     {gift:3,e:{social:4,happy:3,wealth:-2},x:{zh:'给还在加班的同事和门卫带一份热饭',en:'Pick up hot food for the coworkers and the night guard still here',es:'Traer comida caliente a los compañeros y al guardia que siguen aquí'},r:{zh:'门卫大爷捧着饭盒，说这是他今年收到的第一份圣诞礼物。',en:'The night guard holds the container in both hands and says it is the first Christmas present he has had this year.',es:'El guardia sostiene el táper con las dos manos y dice que es el primer regalo de Navidad que recibe este año.'}}]},
+ {id:'xm_family', icon:'👨‍👩‍👧', decor:'🎄', season:99, track:'snow', g:'old', when:function(){ return S.age>=60&&(S.flags.hasChild||S.flags.married); },
+  name:{zh:'一家团圆',en:'Everyone Comes Home',es:'Todos en casa'},
+  text:{zh:'👨‍👩‍👧 子孙们都回来了。最小的孙辈非要给你戴上圣诞帽，屋里吵吵闹闹，暖气开得太足，窗玻璃上全是雾。',en:'👨‍👩‍👧 Everyone comes home. The youngest insists on putting a Santa hat on you. The house is loud, too warm, and every window is fogged up.',es:'👨‍👩‍👧 Todos vuelven a casa. La más pequeña de la familia insiste en ponerte un gorro navideño. La casa está ruidosa, demasiado caliente y con las ventanas empañadas.'},
+  c:[{fam:1,santa:1,e:{happy:8,social:4,wealth:-3},x:{zh:'戴着帽子，给每个孩子发一个红包',en:'Keep the hat on and hand every kid a little envelope',es:'Dejarte el gorro y dar un sobrecito a cada peque'},r:{zh:'孩子们排着队，一个个凑过来喊“圣诞快乐”。你笑得合不拢嘴。',en:'The kids line up, giggling. You cannot stop smiling.',es:'Los peques hacen fila entre risas. No puedes dejar de sonreír.'}},
+     {fam:1,e:{happy:6,social:3,intel:2},x:{zh:'讲一个你年轻时过圣诞的故事',en:'Tell them about a Christmas from when you were young',es:'Contarles una Navidad de cuando eras joven'},r:{zh:'孩子们听得入迷。原来很多年前的那个雪夜，一直在你心里亮着。',en:'The kids hang on every word. That snowy night long ago has been glowing inside you all along.',es:'Los peques no pierden palabra. Aquella noche de nieve de hace tantos años siguió brillando dentro de ti.'}}]},
+ {id:'xm_cat', icon:'🐈', decor:'🌲', season:99, track:'snow', g:'old', when:function(){ return S.age>=60; },
+  name:{zh:'窗台上的小树',en:'A Tree on the Windowsill',es:'Un arbolito en la ventana'},
+  text:{zh:'🐈 今年谁也没回来。你在窗台上摆了一棵巴掌大的小树，猫蹲在旁边，盯着树顶那颗一闪一闪的小星星。',en:'🐈 Nobody is coming home this year. You set a palm-sized tree on the windowsill. The cat sits beside it, staring at the little blinking star.',es:'🐈 Este año nadie vuelve a casa. Pones un arbolito del tamaño de una mano en la ventana. El gato se sienta al lado, mirando la estrellita que parpadea.'},
+  c:[{e:{happy:6,social:4,stress:-3},x:{zh:'给多年没联系的老朋友打个电话',en:'Call an old friend you have not spoken to in years',es:'Llamar a alguien con quien no hablas hace años'},r:{zh:'电话那头沉默了两秒，然后爆发出一阵笑：“是你啊！”你们一聊就是两个小时。',en:'Two seconds of silence, then a burst of laughter: “It’s you!” You talk for two hours.',es:'Dos segundos de silencio y luego una carcajada: «¡Eres tú!». Habláis dos horas.'}},
+     {gift:4,e:{happy:5,social:3,creativity:2},x:{zh:'织几条围巾，送给楼里的保洁阿姨和快递员',en:'Knit scarves for the building cleaner and the couriers',es:'Tejer bufandas para quien limpia el edificio y los repartidores'},r:{zh:'第二天，快递小哥围着你织的围巾来送件，还特意在门口喊了一声“谢谢”。',en:'The next day the courier shows up wearing your scarf and calls out a thank-you from the hallway.',es:'Al día siguiente, el repartidor llega con tu bufanda puesta y te da las gracias desde el pasillo.'}},
+     {e:{stress:-5,health:2,happy:2},x:{zh:'和猫一起守着小树，早早睡下',en:'Keep the cat company and turn in early',es:'Hacerle compañía al gato y acostarte temprano'},r:{zh:'猫钻进被窝，打起了呼噜。窗外下雪了，很安静，也很好。',en:'The cat curls up under the blanket, purring. Outside it starts to snow. It is quiet, and it is good.',es:'El gato se acurruca bajo la manta, ronroneando. Fuera empieza a nevar. Todo está en calma, y está bien.'}}]},
+ {id:'xm_mars', icon:'🚀', decor:'🎄', season:99, track:'snow', g:'mars', mars:1, when:function(){ return onMars() && !(S._xmSeen&&S._xmSeen.mars); },
+  name:{zh:'火星上的第一个圣诞',en:'First Christmas on Mars',es:'Primera Navidad en Marte'},
+  text:{zh:'🚀 殖民地的第一个圣诞节。工程组用 3D 打印机打出一棵树，枝丫是蓝绿色的，挂满螺丝和 LED 小灯。窗外是红色沙丘，地球只是天上一颗小小的蓝点。',en:'🚀 The colony’s first Christmas. Engineering 3D-prints a tree: blue-green branches hung with bolts and tiny LEDs. Outside are red dunes, and Earth is a small blue dot in the sky.',es:'🚀 La primera Navidad de la colonia. Ingeniería imprime en 3D un árbol: ramas verdeazuladas con tornillos y lucecitas LED. Fuera hay dunas rojas, y la Tierra es un puntito azul en el cielo.'},
+  c:[{fam:1,e:{happy:6,social:3},x:{zh:'录一段视频寄回地球（要走二十分钟）',en:'Record a message for Earth (it takes twenty minutes to arrive)',es:'Grabar un mensaje para la Tierra (tarda veinte minutos en llegar)'},r:{zh:'二十分钟后，回信到了：一屋子人挤在镜头前，齐声喊“圣诞快乐”。',en:'Twenty minutes later the reply arrives: a whole room of people crammed into the frame, shouting “Merry Christmas!”',es:'Veinte minutos después llega la respuesta: una habitación llena de gente apretujada frente a la cámara gritando «¡Feliz Navidad!».'}},
+     {gift:2,e:{happy:5,social:5,creativity:2},x:{zh:'摘下水培舱的番茄，给全员做一顿圣诞晚餐',en:'Harvest the hydroponic tomatoes and cook Christmas dinner for the crew',es:'Cosechar los tomates hidropónicos y preparar la cena de Navidad para la tripulación'},r:{zh:'番茄只有拳头大，可每个人都说，这是他们吃过最好吃的一顿。',en:'The tomatoes are barely the size of a fist, but everyone swears it is the best meal they have ever had.',es:'Los tomates apenas son del tamaño de un puño, pero todos juran que es la mejor cena de su vida.'}}]},
+ {id:'xm_mars2', icon:'🛰️', decor:'🎄', season:99, track:'snow', g:'mars2', mars:1, when:function(){ return onMars() && !!(S._xmSeen&&S._xmSeen.mars); },
+  name:{zh:'火星上的又一个圣诞',en:'Another Christmas on Mars',es:'Otra Navidad en Marte'},
+  text:{zh:'🛰️ 火星上的又一个圣诞。那棵 3D 打印的树每年都被小心地拆下、收好，再重新装起来；今年，树下多了几个在火星出生的孩子。',en:'🛰️ Another Christmas on Mars. Every year the 3D-printed tree is carefully taken down, packed away and put back up. This year, a few Mars-born kids sit beneath it.',es:'🛰️ Otra Navidad en Marte. Cada año el árbol impreso en 3D se desmonta con cuidado, se guarda y se vuelve a montar. Este año, bajo él hay varios niños nacidos en Marte.'},
+  c:[{fam:1,e:{happy:5,social:3},x:{zh:'给火星出生的孩子讲地球上的雪',en:'Tell the Mars-born kids about snow on Earth',es:'Contar a los niños marcianos cómo es la nieve en la Tierra'},r:{zh:'孩子们怎么也想不明白：天上为什么会掉下白色的、冰凉的东西？你笑着说，等你们回地球看一次就懂了。',en:'They cannot picture it: cold white stuff falling from the sky? You laugh and tell them they will understand the day they visit Earth.',es:'No logran imaginarlo: ¿cosas blancas y frías que caen del cielo? Te ríes y les dices que lo entenderán el día que visiten la Tierra.'}},
+     {gift:2,e:{happy:4,creativity:4},x:{zh:'用废料给新来的队员各做一个小礼物',en:'Make small gifts from scrap for the newest crew',es:'Hacer regalitos con chatarra para la tripulación recién llegada'},r:{zh:'两个刚到火星、还在想家的年轻人，捧着螺丝拧成的小星星，偷偷抹了一下眼睛。',en:'Two homesick newcomers turn the little bolt-and-wire stars over in their hands, and quietly wipe their eyes.',es:'Dos recién llegados con morriña giran entre las manos las estrellitas de tornillos y alambre, y se secan los ojos a escondidas.'}}]}
+];
+XE.forEach(function(f){ FESTIVALS.push(f); });
+function pickXE(){
+  var c=XE.filter(function(f){ return (onMars()? f.mars : !f.mars) && f.when(); });
+  if(!c.length) return null;
+  /* 有专属变体（恋人/夫妻/有孩子）时优先，加班/独处作为通用版本 */
+  var special=c.filter(function(f){ return ['xm_love','xm_couple','xm_santa','xm_family','xm_mars','xm_mars2'].indexOf(f.id)>=0; });
+  if(special.length && Math.random()<0.75) return special[Math.floor(Math.random()*special.length)];
+  return c[Math.floor(Math.random()*c.length)];
+}
+function familyish(){ return S.age<18 || S.flags.married || S.flags.hasChild; }
+var _festElig=window.festEligible;
+if(_festElig) window.festEligible=festEligible=function(f){ if(f.id==='christmas') return false; return _festElig.apply(this,arguments); };
+var _maybeFest=window.maybeFestival;
+if(_maybeFest) window.maybeFestival=maybeFestival=function(){
+  try{
+    if(S && !S.dead && S.season===3 && S.age>=4){
+      if(!S.festDone) S.festDone={};
+      var key='xm_'+S.age;
+      if(!S.festDone[key]){
+        S.festDone[key]=true;
+        var f=pickXE();
+        if(f){
+          S._xmSeen=S._xmSeen||{};
+          var first=!S._xmSeen[f.g], p=first?1:(PACE==='fast'?0.3:0.45);
+          if(Math.random()<p){
+            S._xmSeen[f.g]=true;
+            S.festScene=f.id; updateScene();
+            if(window.MusicEngine && !MusicEngine.manual) MusicEngine.autoTrack('snow');
+            presentFestival(f);
+            addLog(S.age, f.icon+' '+L(f.name), true, {k:'fest', id:f.id});
+            pushHighlight(S.age, f.icon+' '+L(f.name), {k:'fest', id:f.id});
+            return true;
+          }
+        }
+        if(familyish()) S.xmasFam=(S.xmasFam||0)+1;
+      }
+    }
+  }catch(e){}
+  return _maybeFest.apply(this,arguments);
+};
+var _resolveFest=window.resolveFestival;
+if(_resolveFest) window.resolveFestival=resolveFestival=function(f, c, ci){
+  try{
+    if(f && /^xm_/.test(f.id)){ var o=f.c[ci]||{};
+      if(o.fam) S.xmasFam=(S.xmasFam||0)+1;
+      if(o.gift) S.xmasGift=(S.xmasGift||0)+o.gift;
+      if(o.santa) S.xmasSanta=(S.xmasSanta||0)+1;
+      if(o.flag) S.flags[o.flag]=true;
+    }
+  }catch(e){}
+  return _resolveFest.apply(this,arguments);
+};
+
+/* ---------- 圣诞限定成就（以后一一对应 Steam 成就） ---------- */
+var XA=[
+ {id:'xmasFamily25',ic:'🎄',rw:12,n:{zh:'年年有你',en:'Home for the Holidays',es:'En casa por Navidad'},h:{zh:'圣诞季限定 · 在 25 个圣诞节陪伴家人',en:'Christmas season only · Spend 25 Christmases with family',es:'Solo en Navidad · Pasar 25 Navidades en familia'},ok:function(){ return (S.xmasFam||0)>=25; }},
+ {id:'xmasProposal',ic:'💍',rw:12,n:{zh:'平安夜的戒指',en:'A Ring on Christmas Eve',es:'Un anillo en Nochebuena'},h:{zh:'圣诞季限定 · 在平安夜求婚',en:'Christmas season only · Propose on Christmas Eve',es:'Solo en Navidad · Pedir matrimonio en Nochebuena'},ok:function(){ return !!S.flags.xmasPropose; }},
+ {id:'xmasStranger10',ic:'🎁',rw:12,n:{zh:'陌生人的圣诞老人',en:'Santa for Strangers',es:'Papá Noel de desconocidos'},h:{zh:'圣诞季限定 · 给 10 个陌生人送过礼物',en:'Christmas season only · Give gifts to 10 strangers',es:'Solo en Navidad · Hacer regalos a 10 desconocidos'},ok:function(){ return (S.xmasGift||0)>=10; }}
+];
+XA.forEach(function(a){
+  ['zh','en','es'].forEach(function(l){ if(ACHV_I18N[l]) ACHV_I18N[l][a.id]=a.n[l]; if(ACHV_HINT_I18N[l]) ACHV_HINT_I18N[l][a.id]=a.h[l]; });
+  ACHV_ICON[a.id]=a.ic; ACHV_REWARD[a.id]=a.rw; if(ACHV_ORDER.indexOf(a.id)<0) ACHV_ORDER.push(a.id);
+});
+function xmasAchv(){
+  if(!S||!S.achv) return;
+  var fresh=[];
+  XA.forEach(function(a){ if(S.achv.indexOf(a.id)<0 && a.ok()){ S.achv.push(a.id); S.achvMeta=S.achvMeta||{}; S.achvMeta[a.id]={age:S.age, life:achvArchive.length+1, reward:a.rw}; fresh.push(a); } });
+  if(!fresh.length) return;
+  var tot=0; fresh.forEach(function(a){ tot+=a.rw; });
+  S.stats.wealth=Math.max(-20, S.stats.wealth+tot); S.achvWealth=(S.achvWealth||0)+tot;
+  if(fresh.length===1) toastAchv(fresh[0].id, tot); else toast(null,{kind:'achvMulti', n:fresh.length, reward:tot});
+  try{ MusicEngine.sfx('bell'); }catch(e){}
+  if(typeof achvBtnLabel==='function') achvBtnLabel();
+  if(typeof renderShopBtn==='function') renderShopBtn();
+}
+var _checkAchv=window.checkAchv;
+window.checkAchv=checkAchv=function(){ var r=_checkAchv.apply(this,arguments); try{ xmasAchv(); }catch(e){} return r; };
+try{ if(typeof achvBtnLabel==='function') achvBtnLabel(); }catch(e){}
+
+/* ---------- 圣诞礼物盒：每一世 4 次，落在冬天 ---------- */
+var XB=[
+ {r:0,kid:1,ic:'💌',n:{zh:'一张迟到多年的贺卡',en:'A card, years late',es:'Una tarjeta, con años de retraso'},d:{zh:'多年不联系的老同学寄来一张贺卡：“一直记得你借我的那块橡皮。”',en:'A card from a classmate you lost touch with long ago: “I still remember the eraser you lent me.”',es:'Una tarjeta de alguien de clase con quien perdiste el contacto: «Todavía me acuerdo de la goma que me prestaste».'},e:{happy:6,social:3}},
+ {r:0,kid:1,ic:'🍪',n:{zh:'隔壁的姜饼',en:'Gingerbread from next door',es:'Galletas de jengibre de al lado'},d:{zh:'邻居端来一盘刚烤好的姜饼，整个屋子都是肉桂的味道。',en:'The neighbors bring over a plate of warm gingerbread. The whole place smells of cinnamon.',es:'Los vecinos traen un plato de galletas de jengibre recién horneadas. Toda la casa huele a canela.'},e:{happy:4,health:1,social:2}},
+ {r:0,kid:1,ic:'🧣',n:{zh:'一条手织围巾',en:'A hand-knitted scarf',es:'Una bufanda tejida a mano'},d:{zh:'针脚有点歪，可围上的那一刻，整个冬天都暖了。',en:'The stitches wander a little, but the moment you wrap it on, the whole winter feels warmer.',es:'Los puntos están algo torcidos, pero en cuanto te la pones, todo el invierno se vuelve más cálido.'},e:{happy:4,stress:-3}},
+ {r:1,kid:0,ic:'❄️',n:{zh:'雪夜偶遇',en:'A chance meeting in the snow',es:'Un encuentro en la nieve'},d:{zh:'雪下得很大，你和一个陌生人挤在同一个屋檐下躲雪，聊了整整一个小时。',en:'The snow comes down hard. You and a stranger share the same doorway and end up talking for an hour.',es:'Nieva con fuerza. Compartes un portal con una persona desconocida y acabáis hablando una hora entera.'},e:{happy:6,charm:4,social:4}},
+ {r:1,kid:1,ic:'🎶',n:{zh:'楼下的合唱',en:'Singing downstairs',es:'Canciones en la calle'},d:{zh:'楼下有人弹着吉他唱歌，一扇扇窗户都打开了，有人跟着哼了起来。',en:'Someone downstairs starts playing guitar and singing. Windows open one by one, and people hum along.',es:'Alguien abajo empieza a tocar la guitarra y a cantar. Las ventanas se abren una a una y la gente tararea.'},e:{happy:6,creativity:4,stress:-4}},
+ {r:2,kid:0,ic:'🕯️',n:{zh:'一次重逢',en:'A reunion',es:'Un reencuentro'},d:{zh:'平安夜的车站，你一眼认出了十年没见的老朋友。你们同时开口：“是你啊！”',en:'At the station on Christmas Eve, you spot an old friend you have not seen in ten years. You both say it at once: “It’s you!”',es:'En la estación, en Nochebuena, reconoces a alguien que no veías desde hace diez años. Lo decís a la vez: «¡Eres tú!».'},e:{happy:12,social:8,stress:-6}},
+ {r:2,kid:1,ic:'📮',n:{zh:'写给未来的信',en:'A letter to your future self',es:'Una carta para tu yo futuro'},d:{zh:'你翻出小时候写给“十年后的我”的信，最后一行写着：“不管怎样，要开心哦。”',en:'You find the letter you once wrote to “me in ten years.” The last line says: “Whatever happens, be happy, okay?”',es:'Encuentras la carta que escribiste a «mi yo de dentro de diez años». La última línea dice: «Pase lo que pase, sé feliz, ¿vale?».'},e:{happy:10,intel:3,stress:-8}},
+ {r:3,kid:0,ic:'🌨️',n:{zh:'在雪夜里重逢',en:'Reunited in the snow',es:'Reencuentro en la nieve'},d:{zh:'那年走散的人，在同一个雪夜、同一条街上，又站在了你面前。这一次，谁也没有走开。',en:'The one you lost years ago is standing in front of you again, on the same street, on the same kind of snowy night. This time, nobody walks away.',es:'La persona que perdiste hace años vuelve a estar frente a ti, en la misma calle, en una noche de nieve como aquella. Esta vez nadie se va.'},e:{happy:20,charm:8,stress:-10},flag:'xmasReunion'},
+ {r:3,kid:1,ic:'🎁',n:{zh:'没有署名的礼物',en:'An unsigned present',es:'Un regalo sin firma'},d:{zh:'门口放着一个没有署名的盒子，里面是你小时候弄丢的那个玩具，一模一样。',en:'An unsigned box sits by the door. Inside is the exact toy you lost as a child.',es:'Hay una caja sin firma junto a la puerta. Dentro está el mismo juguete que perdiste en tu infancia.'},e:{happy:15,creativity:6}},
+ {r:4,kid:0,ic:'💔',n:{zh:'诅咒：圣诞节被分手',en:'Cursed: Dumped at Christmas',es:'Maldición: plantón en Navidad'},d:{zh:'餐厅订好了，礼物包好了。平安夜下午，TA 发来一句话：“我们还是算了吧。”',en:'The table is booked and the gift is wrapped. On Christmas Eve afternoon, a text arrives: “I think we should stop.”',es:'La mesa está reservada y el regalo, envuelto. La tarde de Nochebuena llega un mensaje: «Creo que deberíamos dejarlo».'},e:{happy:-14,stress:14,charm:-2}}
+];
+var XRC=['#8aa0b0','#3b82f6','#a855f7','#f5b301','#5b1f1f'];
+function pickXB(){
+  var kid=S.age<16, w=[52,26,12,4,6], tot=0, i, r=Math.random()*100;
+  for(i=0;i<w.length;i++){ tot+=w[i]; if(r<tot) break; }
+  var pool=XB.filter(function(b){ return b.r===i && (!kid||b.kid); });
+  if(!pool.length) pool=XB.filter(function(b){ return b.r===0; });
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function chipsX(e){
+  var SN=(typeof STAT_I18N!=='undefined'&&STAT_I18N[LANG])||{};
+  return Object.keys(e).filter(function(k){ return e[k]; }).map(function(k){ var v=e[k], bad=k==='stress'?v>0:v<0; return '<span class="'+(bad?'neg':'')+'">'+(SN[k]||k)+' '+(v>0?'+':'')+v+'</span>'; }).join('');
+}
+function snowBurst(){
+  var ch=['❄','❅','❆','✦'];
+  for(var i=0;i<40;i++){ var p=document.createElement('i'); p.className='xm-snowfx'; p.textContent=ch[i%ch.length];
+    var a=Math.random()*6.283, dist=120+Math.random()*280;
+    p.style.setProperty('--dx',Math.cos(a)*dist+'px'); p.style.setProperty('--dy',Math.sin(a)*dist+'px'); p.style.setProperty('--r',(Math.random()*540)+'deg'); p.style.setProperty('--s',(14+Math.random()*18)+'px');
+    document.body.appendChild(p); (function(q){ setTimeout(function(){ q.remove(); },1700); })(p); }
+}
+var xbusy=false;
+function openXBox(){
+  xbusy=true; if(typeof stopAuto==='function') stopAuto();
+  var b=pickXB(), rc=XRC[b.r], ov=document.createElement('div'); ov.className='bx-ov xm-ov';
+  ov.innerHTML='<div class="bx-wrap"><div class="bx-hd">'+L(U.bxHd)+'</div><div class="bx-t">'+fmt(L(U.bxT),{age:S.age})+'</div><div class="bx-box" role="button" tabindex="0">🎁</div><div class="bx-tap">'+L(U.tap)+'</div></div>';
+  document.body.appendChild(ov);
+  try{ MusicEngine.sfx('bell'); }catch(e){}
+  var bx=ov.querySelector('.bx-box');
+  function open(){
+    bx.onclick=null; bx.onkeydown=null; bx.classList.add('bx-open');
+    setTimeout(function(){
+      snowBurst(); try{ MusicEngine.sfx('jingle'); }catch(e){}
+      ov.querySelector('.bx-wrap').innerHTML='<div class="bx-card" style="--rc:'+rc+'"><div class="bx-rar">'+L(U.rar[b.r])+'</div><div class="bx-ic">'+b.ic+'</div><div class="bx-nm">'+L(b.n)+'</div><div class="bx-ds">'+L(b.d)+'</div><div class="bx-fx">'+chipsX(b.e)+'</div><button type="button" class="bx-btn">'+L(U.ok)+'</button></div>';
+      ov.querySelector('.bx-btn').onclick=function(){
+        var d=applyEffects(b.e); if(b.flag) S.flags[b.flag]=true;
+        addLog(S.age, fmt(L(U.bxLog),{n:b.ic+' '+L(b.n), r:L(U.rar[b.r])}), b.r>=2, {k:'raw'});
+        if(b.r>=2) pushHighlight(S.age, b.ic+' '+L(b.n), null);
+        try{ renderHUD(d); showFloats(d); renderChar(); updateScene(); checkAchv(); }catch(e){}
+        ov.remove(); xbusy=false;
+      };
+    },450);
+  }
+  bx.onclick=open; bx.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+}
+function planX(){ S._xb=[[6,14],[20,34],[40,58],[62,82]].map(function(r){ return rnd(r[0],r[1]); }); }
+var _nextS=window.nextSeason;
+window.nextSeason=nextSeason=function(){
+  if(xbusy) return;
+  if(!S||S.dead) return _nextS.apply(this,arguments);
+  if(!S._xb) planX();
+  var r=_nextS.apply(this,arguments);
+  try{
+    if(S && !S.dead && S.season===3 && !S.pendingChoice && !S.pendingDialog && !(window.__lifeBox&&__lifeBox.isBusy()) && !document.querySelector('.bx-ov,.ft-ov')){
+      var i=-1; for(var k=0;k<S._xb.length;k++) if(S._xb[k]<=S.age){ i=k; break; }
+      if(i>=0){ S._xb.splice(i,1); openXBox(); }
+    }
+  }catch(e){}
+  return r;
+};
+var _jump=window.jumpToAge;
+if(_jump) window.jumpToAge=jumpToAge=function(){ var r=_jump.apply(this,arguments); if(S&&S._xb) S._xb=S._xb.filter(function(a){ return a>S.age; }); return r; };
+var _startLife=window.startLife;
+if(_startLife) window.startLife=startLife=function(){ xbusy=false; document.querySelectorAll('.xm-ov').forEach(function(x){ x.remove(); }); var r=_startLife.apply(this,arguments); if(S) planX(); return r; };
+
+/* ---------- 限定结局称号：结算页显示「圣诞限定」 ---------- */
+function xTitleOf(){
+  if(!S) return null;
+  if(S.flags.xmasReunion) return 'reunion';
+  if((S.xmasSanta||0)>=1 && (S.xmasGift||0)>=5 || (S.xmasGift||0)>=10) return 'santa';
+  if((S.xmasFam||0)>=20) return 'home';
+  return null;
+}
+function renderXTitle(){
+  var old=document.getElementById('xmTitle'); if(old) old.remove();
+  if(!S||!S.dead) return;
+  var id=S._xTitle||(S._xTitle=xTitleOf()); if(!id) return;
+  var t=XTITLES[id], et=document.getElementById('endTitle'); if(!et) return;
+  var el=document.createElement('div'); el.id='xmTitle'; el.style.textAlign='center';
+  el.innerHTML='<span class="xm-title"><span>'+t.ic+' '+L(t.n)+'</span><small>'+fmt(L(U.limited),{y:YEAR})+'</small></span>';
+  et.parentNode.insertBefore(el, et.nextSibling);
+  try{ var got=JSON.parse(localStorage.getItem('lifesim_xmas_titles')||'{}'); if(!got[id]){ got[id]={y:YEAR,t:Date.now()}; localStorage.setItem('lifesim_xmas_titles',JSON.stringify(got)); } }catch(e){}
+}
+var _renderEnd=window.renderEndScreen;
+if(_renderEnd) window.renderEndScreen=renderEndScreen=function(){ var r=_renderEnd.apply(this,arguments); try{ renderXTitle(); }catch(e){} return r; };
+
+/* ---------- 启动 ---------- */
+function boot(){ try{ decorateHero(); refreshStartBtn(); }catch(e){} }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+window.__xmasDebug={XE:XE, XB:XB, openXBox:openXBox};
+})();
+</script>
+<script>
+/* ===== v4.2：分享与留存 =====
+   ① 竖版 9:16 人生海报（稀有度来自后端真实统计）+ 一键复制带话题的文案
+   ② 圣诞「送你一段人生」贺卡 /gift/ID（送礼、收礼都得人生币，每天有上限）
+   ③ 每日人生：全世界同一天同一个种子，排行榜「今日人生」
+   ④ 如果当初：结算页选一个关键年份重来一次（每局 1 次），结束后左右对比
+   ⑤ 人生图鉴：结局、职业路线、感情、宠物、离开的方式，显示完成度 */
+(function(){
+'use strict';
+function L(o){ return (o&&(o[LANG]||o.zh))||''; }
+function fmt(s,o){ return String(s).replace(/\{(\w+)\}/g,function(_,k){ return o[k]!=null?o[k]:''; }); }
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function API(){ var c=window.LIFE_CONFIG_RT; return c&&c.statsEndpoint!=null ? c.statsEndpoint : (window.LIFE_API||'/api'); }
+function hit(e){ try{ if(window.statsHit) statsHit(e); }catch(x){} }
+function tok(){ try{ return localStorage.getItem('life_tok')||''; }catch(e){ return ''; } }
+function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+var XMAS=!!(window.__xmas&&__xmas.on);
+var SITE='https://coreignites.com';
+var STEAM_URL=(window.LIFE_CONFIG&&LIFE_CONFIG.steamUrl)||''; /* 拿到 App ID 后填：https://store.steampowered.com/app/<AppID>/ */
+
+var U={
+ posterBtn:{zh:'🖼️ 生成竖版人生海报',en:'🖼️ Make a vertical life poster',es:'🖼️ Crear un póster vertical'},
+ copyBtn:{zh:'📋 复制分享文案',en:'📋 Copy caption',es:'📋 Copiar texto para compartir'},
+ giftBtn:{zh:'🎁 把这一生送给朋友',en:'🎁 Gift this life to a friend',es:'🎁 Regalar esta vida'},
+ whatifBtn:{zh:'🔀 如果当初……',en:'🔀 What if…',es:'🔀 ¿Y si…?'},
+ panelT:{zh:'把这一生留下来',en:'Keep this life',es:'Guarda esta vida'},
+ save:{zh:'保存图片',en:'Save image',es:'Guardar imagen'}, share:{zh:'分享',en:'Share',es:'Compartir'}, close:{zh:'关闭',en:'Close',es:'Cerrar'},
+ copied:{zh:'已复制，去粘贴吧 ✦',en:'Copied. Go paste it ✦',es:'Copiado. ¡A pegarlo! ✦'},
+ making:{zh:'正在生成……',en:'Making it…',es:'Creándolo…'},
+ posterHd:{zh:'我的第 {n} 世',en:'My Life No. {n}',es:'Mi vida n.º {n}'},
+ age:{zh:'享年 {a} 岁',en:'Lived to {a}',es:'Vivió hasta los {a} años'},
+ rareLow:{zh:'只有 {p}% 的人活出了这样的一生',en:'Only {p}% of players lived a life like this',es:'Solo el {p}% de los jugadores vivió una vida así'},
+ rareHigh:{zh:'{p}% 的人也活成了这样',en:'{p}% of players lived it this way too',es:'El {p}% de los jugadores también la vivió así'},
+ hlHd:{zh:'三 个 高 光 时 刻',en:'THREE MOMENTS',es:'TRES MOMENTOS'},
+ foot:{zh:'你的下一世，从这里开始',en:'Your next life starts here',es:'Tu próxima vida empieza aquí'},
+ steam:{zh:'Steam 愿望单 ·《人生模拟游戏》',en:'Wishlist on Steam · Life Simulator',es:'Lista de deseos de Steam · Simulador de Vida'},
+ xmasTag:{zh:'🎄 {y} 圣诞限定',en:'🎄 Christmas {y}',es:'🎄 Navidad {y}'},
+ caption:{zh:'我在《人生模拟游戏》里过完了第 {n} 世：享年 {a} 岁，「{t}」。{line}\n你的下一世，从这里开始 👉 {url}\n#人生模拟游戏 #我的第{n}世',
+          en:'I just lived Life No. {n} in Life Simulator: made it to {a}, “{t}”. {line}\nYour next life starts here 👉 {url}\n#LifeSimulator #MyOtherLife',
+          es:'Acabo de vivir mi vida n.º {n} en Simulador de Vida: llegué a los {a} años, «{t}». {line}\nTu próxima vida empieza aquí 👉 {url}\n#SimuladorDeVida'},
+ /* 送礼 */
+ giftT:{zh:'🎁 送你一段人生',en:'🎁 A life, for you',es:'🎁 Una vida, para ti'},
+ giftMade:{zh:'礼物包好了！把链接发给想送的人：',en:'Your gift is wrapped! Send this link to someone:',es:'¡Tu regalo está envuelto! Envía este enlace a quien quieras:'},
+ giftCopy:{zh:'复制链接',en:'Copy link',es:'Copiar enlace'},
+ giftCoins:{zh:'🎁 送出一份人生 · 人生币 +{c}',en:'🎁 Gift sent · +{c} Life Coins',es:'🎁 Regalo enviado · +{c} monedas de vida'},
+ giftFail:{zh:'现在连不上服务器，稍后再试试',en:'Cannot reach the server right now. Try again later.',es:'No se puede conectar con el servidor ahora. Inténtalo más tarde.'},
+ giftShare:{zh:'{from} 把自己的一生送给了你，打开看看 👉 {url}',en:'{from} wants to give you a whole life. Open it 👉 {url}',es:'{from} quiere regalarte una vida entera. Ábrela 👉 {url}'},
+ gotHd:{zh:'{from} 送你一段人生',en:'{from} sends you a life',es:'{from} te regala una vida'},
+ gotLine:{zh:'{p}活到了 {a} 岁。在 {ha} 岁那年——{ht}……',en:'{p} lived to {a}. At {ha}: {ht}…',es:'Vivió hasta los {a} años. A los {ha}: {ht}…'},
+ gotLine0:{zh:'{p}活到了 {a} 岁，故事都在这里。',en:'{p} lived to {a}, and the whole story is here.',es:'Vivió hasta los {a} años, y toda la historia está aquí.'},
+ gotBless:{zh:'随礼物附上的祝福：{b}',en:'A blessing comes with it: {b}',es:'Viene con una bendición: {b}'},
+ gotGo:{zh:'收下这份人生，开始你自己的这一世',en:'Accept this life and begin your own',es:'Acepta esta vida y empieza la tuya'},
+ gotMissing:{zh:'这份礼物找不到了，也许链接不完整。不过你自己的这一世，随时可以开始。',en:'This gift could not be found; the link may be incomplete. Your own life can still begin anytime.',es:'No encontramos este regalo; quizá el enlace está incompleto. Tu propia vida puede empezar cuando quieras.'},
+ claimCoins:{zh:'🎁 收下礼物 · 人生币 +{c}',en:'🎁 Gift accepted · +{c} Life Coins',es:'🎁 Regalo aceptado · +{c} monedas de vida'},
+ claimNo:{zh:'🎁 收下礼物（今天的人生币奖励已经领满了）',en:'🎁 Gift accepted (today’s coin reward is already used up)',es:'🎁 Regalo aceptado (la recompensa de hoy ya se agotó)'},
+ bornCard:{zh:'你出生那天，一个陌生人在门口留下了一张圣诞卡，署名「{from}」。{b}',en:'The day you were born, a stranger left a Christmas card at the door, signed “{from}.” {b}',es:'El día que naciste, alguien dejó una tarjeta de Navidad en la puerta, firmada por «{from}». {b}'},
+ bornGift:{zh:'你出生那天，带着「{from}」送来的祝福。{b}',en:'You were born carrying a blessing from “{from}.” {b}',es:'Naciste con una bendición de «{from}». {b}'},
+ /* 每日人生 */
+ dailyT:{zh:'📅 今日人生 · {d}',en:'📅 Daily Life · {d}',es:'📅 Vida del día · {d}'},
+ dailyS:{zh:'今天，全世界的玩家都从同一个开局出发：同样的出身、同样的天赋、同样的命运骰子。看看谁活得最精彩。',en:'Today every player in the world starts from the same beginning: same birth, same talents, same dice of fate. See who lives it best.',es:'Hoy todos los jugadores del mundo empiezan igual: mismo origen, mismos talentos, mismos dados del destino. A ver quién la vive mejor.'},
+ dailyGo:{zh:'开始今日人生',en:'Play today’s life',es:'Jugar la vida del día'},
+ dailyDone:{zh:'今天已经活过一次了（成绩已上「今日人生」榜）。还可以再来，不过只有第一次计入。',en:'You already lived today’s life (it is on the Daily board). You can play again, but only the first run counts.',es:'Ya viviste la vida de hoy (está en la tabla del día). Puedes repetir, pero solo cuenta la primera.'},
+ dailyTag:{zh:'📅 今日人生',en:'📅 Daily Life',es:'📅 Vida del día'},
+ /* 如果当初 */
+ wiT:{zh:'🔀 如果当初……',en:'🔀 What if…',es:'🔀 ¿Y si…?'},
+ wiS:{zh:'选一个关键的年份，回到那一年重新走一次。每一世只有一次机会。重来的人生不进排行榜。',en:'Pick a turning point and live again from that year. One chance per life. The rerun does not go on the leaderboard.',es:'Elige un momento clave y vuelve a vivir desde ese año. Una sola oportunidad por vida. La repetición no cuenta para la clasificación.'},
+ wiPick:{zh:'回到 {a} 岁',en:'Back to age {a}',es:'Volver a los {a}'},
+ wiUsed:{zh:'这一世的「如果当初」已经用过了。',en:'You have already used this life’s “What if”.',es:'Ya usaste el «¿Y si…?» de esta vida.'},
+ wiNone:{zh:'这一世没有可以回去的关键年份。',en:'No turning points to go back to in this life.',es:'No hay momentos clave a los que volver en esta vida.'},
+ wiToast:{zh:'🔀 回到了 {a} 岁。这一次，会不一样吗？',en:'🔀 Back to age {a}. Will it go differently this time?',es:'🔀 De vuelta a los {a}. ¿Será distinto esta vez?'},
+ cmpT:{zh:'🔀 两种人生',en:'🔀 Two lives',es:'🔀 Dos vidas'},
+ cmpL:{zh:'原来的我',en:'The life I lived',es:'La vida que viví'},
+ cmpR:{zh:'如果当初（{a} 岁那年重来）',en:'What if (from age {a})',es:'¿Y si…? (desde los {a})'},
+ /* 图鉴 */
+ codexT:{zh:'📚 人生图鉴',en:'📚 Life Codex',es:'📚 Enciclopedia de vidas'},
+ codexS:{zh:'你活过的每一种结局、走过的路、爱过的方式、陪过你的伙伴、离开的方式，都收在这里。总完成度 {p}%。',en:'Every ending, path, kind of love, companion and farewell you have lived is collected here. Overall: {p}%.',es:'Cada final, camino, forma de amar, compañía y despedida que viviste se guarda aquí. Total: {p}%.'},
+ cat:{ending:{zh:'结局',en:'Endings',es:'Finales'},path:{zh:'人生路线',en:'Life paths',es:'Caminos'},love:{zh:'感情',en:'Love',es:'Amor'},pet:{zh:'伙伴',en:'Companions',es:'Compañía'},death:{zh:'离开的方式',en:'Farewells',es:'Despedidas'}},
+ love:{single:{zh:'自由自在',en:'Free spirit',es:'Espíritu libre'},crush:{zh:'心动过',en:'Fell for someone',es:'Se enamoró'},married:{zh:'相守一生',en:'Together for life',es:'Juntos toda la vida'},divorced:{zh:'爱过也放手过',en:'Loved and let go',es:'Amó y dejó ir'}},
+ deathFate:{zh:'为值得的事付出生命',en:'Gave their life for something worth it',es:'Dio la vida por algo que valía la pena'},
+ locked:{zh:'？？？',en:'???',es:'???'}
+};
+var BLESS={
+ luck:{zh:'幸运 +2（天赋）',en:'Luck +2 (talent)',es:'Suerte +2 (talento)'},
+ charm:{zh:'魅力 +6',en:'Charm +6',es:'Encanto +6'},
+ happy:{zh:'幸福 +8',en:'Happiness +8',es:'Felicidad +8'},
+ card:{zh:'社交 +5，外加一个专属开局',en:'Social +5, plus a special opening',es:'Social +5 y un comienzo especial'}
+};
+var BLESS_KEYS=['luck','charm','happy','card'];
+
+/* ---------- 样式 ---------- */
+var css=document.createElement('style');
+css.textContent=
+'.v42-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.v42-row .btn{flex:1 1 200px;min-height:46px}'+
+'.v42-ov{position:fixed;inset:0;z-index:400;background:rgba(15,12,8,.72);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}'+
+'.v42-box{background:#fffaf0;color:#3d3426;border-radius:20px;max-width:440px;width:100%;padding:18px 16px;box-shadow:0 18px 60px rgba(0,0,0,.35);max-height:92vh;overflow:auto}'+
+'.v42-box h3{margin:0 0 8px;font-size:18px}.v42-box img{width:100%;border-radius:12px;display:block;margin:6px 0 10px;box-shadow:0 4px 20px rgba(0,0,0,.2)}'+
+'.v42-box .btn{width:100%;margin-top:8px;min-height:44px}.v42-box input{width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #d9ccb3;background:#fff}'+
+'.v42-wi{display:grid;gap:8px;margin-top:8px}.v42-wi button{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid #d9ccb3;background:#fff;min-height:48px;font-size:14px;color:#3d3426}.v42-wi button b{display:block;color:#b0512f;font-size:13px}'+
+'.v42-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.v42-cmp>div{border-radius:14px;padding:12px;background:#f6efe0;text-align:center}.v42-cmp>div:last-child{background:#e9f1ea}.v42-cmp b{display:block;font-size:26px;color:#b0512f}.v42-cmp small{display:block;color:#7d7460;font-size:12px}'+
+'.v42-gift{position:fixed;inset:0;z-index:420;overflow:auto;background:linear-gradient(180deg,#121a33,#2a3358 60%,#4a3f5c);color:#fbf4e4;display:flex;align-items:center;justify-content:center;padding:20px}'+
+'.v42-gift .gw{max-width:460px;width:100%;text-align:center;position:relative;z-index:2}.v42-gift h2{font-size:24px;margin:8px 0}.v42-gift p{line-height:1.75;font-size:16px}'+
+'.v42-gift ul{list-style:none;padding:0;margin:12px 0;text-align:left}.v42-gift li{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:14px}'+
+'.v42-gift .btn{width:100%;min-height:52px;font-size:17px;background:linear-gradient(90deg,#b8322a,#d9a441 55%,#2f7a4f);color:#fff;border:0;border-radius:14px;font-weight:800}'+
+'.v42-gift i.sf{position:fixed;top:-20px;color:#fff;opacity:.8;pointer-events:none;animation:v42f linear infinite;z-index:1}'+
+'@keyframes v42f{to{transform:translateY(110vh) translateX(30px)}}'+
+'.v42-daily{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.v42-daily p{margin:4px 0;color:var(--muted);font-size:14px;line-height:1.6;flex:1 1 260px}.v42-daily .btn{flex:0 0 auto;min-height:44px}'+
+'.v42-cx h4{margin:12px 0 6px;font-size:14px;color:#7d7460}.v42-cx .chips{display:flex;flex-wrap:wrap;gap:6px}.v42-cx .chips span{padding:5px 10px;border-radius:999px;font-size:13px;background:#efe6d2;color:#5a4a33}.v42-cx .chips span.off{background:#f4f1ea;color:#b8ae99}'+
+'.v42-bar{height:8px;border-radius:8px;background:#efe6d2;overflow:hidden;margin-top:6px}.v42-bar i{display:block;height:100%;background:linear-gradient(90deg,#d4b678,#93b29b)}';
+document.head.appendChild(css);
+
+/* ---------- 通用：弹窗 ---------- */
+function modal(html){ var ov=document.createElement('div'); ov.className='v42-ov'; ov.innerHTML='<div class="v42-box">'+html+'</div>'; ov.onclick=function(e){ if(e.target===ov) ov.remove(); }; document.body.appendChild(ov); return ov; }
+function copyText(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ toast(L(U.copied)); }).catch(function(){ try{ prompt('', t); }catch(e){} }); }
+
+/* ---------- 这一生的素材：金句、三个高光 ---------- */
+function lifeNo(){ return (typeof pastLives!=='undefined'?pastLives.length:0) || 1; }
+function cleanHL(){
+  var stage=T('hl_stage');
+  return (S.highlights||[]).filter(function(h){ var t=highlightText(h)||''; return h.age>=4 && t && t.indexOf(stage)!==0 && !(h.desc&&h.desc.k==='born'); });
+}
+function threeHL(){
+  var a=cleanHL(); if(a.length<=3) return a;
+  return [a[Math.floor(a.length*0.2)], a[Math.floor(a.length*0.55)], a[a.length-1]];
+}
+function keyMoment(){
+  var a=cleanHL(); if(!a.length) return null;
+  var big=a.filter(function(h){ return /🔥|🏔️|🫀|🎲|🕊️|🏫|🏚️|😷|💉|🤝|📣|🌊|🛰️|💞|🌟|📺|⛲|💎|👑|🌨️|🕯️|💍/.test(highlightText(h)); });
+  var pool=big.length?big:a; return pool[Math.floor(pool.length/2)];
+}
+function hlText(h){ var t=highlightText(h)||'', pre=T('hl_choice').replace('{x}',''); return pre&&t.indexOf(pre)===0?t.slice(pre.length):t; }
+function shortT(t,n){ t=String(t||'').replace(/\s+/g,' ').trim(); return t.length>n? t.slice(0,n-1)+'…' : t; }
+function goldenLine(){
+  var w=S.stats.wealth, f=S.flags, m=keyMoment();
+  var wi = w<25?0 : w>=90?1 : 2;
+  var li = f.divorced?1 : f.married?0 : f.inLove?2 : 3;
+  var W={zh:['穷过','富过','拼过'],en:['I went broke','I got rich','I hustled'],es:['pasé apuros','tuve dinero','luché']}[LANG]||['穷过','富过','拼过'];
+  var V={zh:['爱过','爱过也放手过','心动过','自由过'],en:['I loved','I loved and let go','I fell for someone','I stayed free'],es:['amé','amé y dejé ir','me enamoré','fui libre']}[LANG]||[];
+  var ht=m?shortT(hlText(m),LANG==='zh'?26:60):'';
+  if(LANG==='zh') return '我这一生，'+W[wi]+'、'+V[li]+(m?'，在 '+m.age+' 岁那年——'+ht:'')+'。';
+  if(LANG==='es') return 'En esta vida '+W[wi]+', '+V[li]+(m?', y a los '+m.age+' años: '+ht:'')+'.';
+  return W[wi]+', '+V[li]+(m?', and at '+m.age+': '+ht:'')+'.';
+}
+function rarity(){
+  if(!currentRecord||!API()) return Promise.resolve(null);
+  return fetch(API()+'/rarity?tid='+currentRecord.titleId+'&grade='+encodeURIComponent(currentRecord.grade||'')).then(function(r){ return r.json(); }).then(function(j){
+    if(!j||j.tid_pct==null) return null; var p=j.tid_pct;
+    return fmt(L(p<=50?U.rareLow:U.rareHigh),{p:p<1?'<1':(p>=10?Math.round(p):p)});
+  }).catch(function(){ return null; });
+}
+function svgImg(svg){ return new Promise(function(res){ var i=new Image(); i.onload=function(){ res(i); }; i.onerror=function(){ res(null); }; i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); }); }
+function wrapText(x,t,maxW){ var out=[], line=''; var parts=LANG==='zh'?t.split(''):t.split(/(\s+)/);
+  parts.forEach(function(ch){ var test=line+ch; if(x.measureText(test).width>maxW && line){ out.push(line.trim()); line=ch.trim()?ch:''; } else line=test; }); if(line.trim()) out.push(line.trim()); return out; }
+
+/* ---------- ① 9:16 竖版海报 ---------- */
+function makePoster(){
+  var W=1080,H=1920,c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d');
+  var xt=window.__xmas&&__xmas.on, title=endingTitle(currentRecord.titleId);
+  var g=x.createLinearGradient(0,0,0,H);
+  if(xt){ g.addColorStop(0,'#141d36'); g.addColorStop(.55,'#2b3560'); g.addColorStop(1,'#4a3f5c'); } else { g.addColorStop(0,'#fbf3e2'); g.addColorStop(1,'#ecd9b8'); }
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  var ink=xt?'#fbf4e4':'#2b2418', sub=xt?'#e6d8bd':'#6d5a3e', acc=xt?'#ffcf7a':'#b0512f', font='system-ui,"PingFang SC","Microsoft YaHei",sans-serif';
+  if(xt){ x.fillStyle='rgba(255,255,255,.75)'; for(var i=0;i<140;i++){ x.beginPath(); x.arc((i*733)%W, (i*389)%H, 1.5+(i%4), 0, 7); x.fill(); } }
+  else { x.fillStyle='rgba(176,141,87,.10)'; for(var j=0;j<7;j++){ x.beginPath(); x.arc(80+j*160, 1780+Math.sin(j)*50, 170, 0, 7); x.fill(); } }
+  x.textAlign='center';
+  x.fillStyle=sub; x.font='700 42px '+font; x.fillText(fmt(L(U.posterHd),{n:lifeNo()}), W/2, 130);
+  return Promise.all([svgImg(portraitSVG(lifeGk(),'old',null,'moved')), rarity()]).then(function(rr){
+    var img=rr[0], rare=rr[1];
+    x.fillStyle=xt?'rgba(255,255,255,.12)':'#fffaf0'; x.beginPath(); x.arc(W/2,400,215,0,7); x.fill(); x.strokeStyle=acc; x.lineWidth=6; x.stroke();
+    if(img){ x.save(); x.beginPath(); x.arc(W/2,400,210,0,7); x.clip(); x.drawImage(img, W/2-210, 190, 420, 420); x.restore(); }
+    x.fillStyle=ink; x.font='900 66px '+font; x.fillText(S.setup.name, W/2, 705);
+    x.fillStyle=acc; x.font='800 46px '+font; x.fillText(fmt(L(U.age),{a:currentRecord.age})+' · '+currentRecord.grade, W/2, 780);
+    x.fillStyle=ink; x.font='700 40px '+font; wrapText(x,title,900).slice(0,2).forEach(function(l,i){ x.fillText(l, W/2, 850+i*52); });
+    var y=980;
+    if(xt && S._xTitle){ x.fillStyle='#c8362c'; x.fillRect(W/2-300,y-44,600,62); x.fillStyle='#fff'; x.font='800 32px '+font; x.fillText(fmt(L(U.xmasTag),{y:__xmas.year}), W/2, y); y+=70; }
+    if(rare){ x.fillStyle=xt?'rgba(255,207,122,.18)':'rgba(176,81,47,.10)'; x.fillRect(90,y-46,900,66); x.fillStyle=acc; x.font='800 34px '+font; x.fillText('✦ '+rare+' ✦', W/2, y); y+=80; }
+    x.fillStyle=ink; x.font='italic 600 40px '+font; wrapText(x,'“'+goldenLine()+'”',880).slice(0,4).forEach(function(l){ x.fillText(l, W/2, y+20); y+=56; });
+    y+=40; x.fillStyle=sub; x.font='800 30px '+font; x.fillText(L(U.hlHd), W/2, y); y+=30;
+    threeHL().forEach(function(h){
+      x.fillStyle=xt?'rgba(255,255,255,.09)':'rgba(255,250,240,.85)'; x.fillRect(90,y,900,118);
+      x.textAlign='left'; x.fillStyle=acc; x.font='900 38px '+font; x.fillText(h.age+(LANG==='zh'?' 岁':''), 120, y+72);
+      x.fillStyle=ink; x.font='600 32px '+font; wrapText(x,highlightText(h),700).slice(0,2).forEach(function(l,i){ x.fillText(l, 270, y+52+i*42); });
+      x.textAlign='center'; y+=134;
+    });
+    x.fillStyle=sub; x.font='700 38px '+font; x.fillText(L(U.foot), W/2, 1760);
+    x.fillStyle=acc; x.font='900 46px '+font; x.fillText(SITE.replace('https://',''), W/2, 1820);
+    if(STEAM_URL){ x.fillStyle=ink; x.font='700 30px '+font; x.fillText('🎮 '+L(U.steam), W/2, 1872); }
+    return c;
+  });
+}
+function shareURL(src){ return SITE+'/?src='+src; }
+function caption(){ return fmt(L(U.caption),{n:lifeNo(), a:currentRecord.age, t:endingTitle(currentRecord.titleId), line:goldenLine(), url:shareURL('copy')}); }
+function openPoster(){
+  var ov=modal('<h3>'+esc(L(U.posterBtn))+'</h3><p style="text-align:center;color:#7d7460">'+esc(L(U.making))+'</p>');
+  makePoster().then(function(c){
+    var url=c.toDataURL('image/png'), box=ov.querySelector('.v42-box');
+    box.innerHTML='<h3>'+esc(L(U.posterBtn))+'</h3><img alt="" src="'+url+'"><button type="button" class="btn big" data-a="save">'+esc(L(U.save))+'</button>'+(navigator.share?'<button type="button" class="btn" data-a="share">'+esc(L(U.share))+'</button>':'')+'<button type="button" class="btn" data-a="copy">'+esc(L(U.copyBtn))+'</button><button type="button" class="btn" data-a="x">'+esc(L(U.close))+'</button>';
+    box.querySelector('[data-a=save]').onclick=function(){ var a=document.createElement('a'); a.download='life-poster.png'; a.href=url; a.click(); };
+    var sb=box.querySelector('[data-a=share]'); if(sb) sb.onclick=function(){ c.toBlob(function(b){ var f=b&&new File([b],'life-poster.png',{type:'image/png'}); var d={text:caption()}; if(f&&navigator.canShare&&navigator.canShare({files:[f]})) d.files=[f]; navigator.share(d).catch(function(){}); }); };
+    box.querySelector('[data-a=copy]').onclick=function(){ copyText(caption()); hit('copy'); };
+    box.querySelector('[data-a=x]').onclick=function(){ ov.remove(); };
+    hit('poster');
+  }).catch(function(){ ov.remove(); });
+}
+
+/* ---------- ② 送你一段人生 ---------- */
+function makeGift(){
+  if(!API()){ toast(L(U.giftFail)); return; }
+  var m=keyMoment(), hs=threeHL(), keep=LANG, tr={};
+  /* 三种语言各渲染一份：收礼的人用什么语言打开，就看什么语言，绝不混排 */
+  ['zh','en','es'].forEach(function(l){
+    LANG=l;
+    try{ tr[l]={title:endingTitle(currentRecord.titleId), line:m?(m.age+'|'+shortT(hlText(m),120)):'', hl:hs.map(function(h){ return h.age+'|'+shortT(hlText(h),80); })}; }catch(e){}
+  });
+  LANG=keep;
+  var cur=tr[LANG]||{};
+  var body={tok:tok(), from:S.setup.name, gk:lifeGk(), age:currentRecord.age, tid:currentRecord.titleId, grade:currentRecord.grade, lang:LANG,
+            title:cur.title||'', line:cur.line||'', hl:cur.hl||[], tr:tr, bless:BLESS_KEYS[Math.floor(Math.random()*BLESS_KEYS.length)]};
+  fetch(API()+'/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){ return r.json(); }).then(function(j){
+    if(!j||!j.id) throw 0;
+    var url=SITE+'/gift/'+j.id, msg=fmt(L(U.giftShare),{from:S.setup.name,url:url});
+    var ov=modal('<h3>'+esc(L(U.giftT))+'</h3><p>'+esc(L(U.giftMade))+'</p><input readonly value="'+esc(url)+'"><button type="button" class="btn big" data-a="copy">'+esc(L(U.giftCopy))+'</button>'+(navigator.share?'<button type="button" class="btn" data-a="share">'+esc(L(U.share))+'</button>':'')+'<button type="button" class="btn" data-a="x">'+esc(L(U.close))+'</button>');
+    ov.querySelector('[data-a=copy]').onclick=function(){ copyText(msg); };
+    var sb=ov.querySelector('[data-a=share]'); if(sb) sb.onclick=function(){ navigator.share({text:msg}).catch(function(){}); };
+    ov.querySelector('[data-a=x]').onclick=function(){ ov.remove(); };
+    if(j.coins) toast(fmt(L(U.giftCoins),{c:j.coins}));
+  }).catch(function(){ toast(L(U.giftFail)); });
+}
+function giftIdFromURL(){ var m=location.pathname.match(/^\/gift\/([A-Za-z0-9_-]{4,16})\/?$/)||location.search.match(/[?&]gift=([A-Za-z0-9_-]{4,16})/); return m?m[1]:null; }
+function showGift(id){
+  var ov=document.createElement('div'); ov.className='v42-gift';
+  var flakes=''; for(var i=0;i<36;i++) flakes+='<i class="sf" style="left:'+((i*37)%100)+'%;font-size:'+(10+(i%5)*4)+'px;animation-duration:'+(6+(i%7))+'s;animation-delay:-'+(i%9)+'s">❄</i>';
+  ov.innerHTML=flakes+'<div class="gw"><div style="font-size:64px">🎁</div><p>…</p></div>';
+  document.body.appendChild(ov);
+  function close(){ ov.remove(); try{ history.replaceState(null,'','/'+location.search.replace(/[?&]gift=[^&]*/,'')); }catch(e){} }
+  function langBar(){ return '<div style="display:flex;gap:6px;justify-content:center;margin-bottom:6px">'+['zh','en','es'].map(function(l){ return '<button type="button" data-gl="'+l+'" style="min-height:32px;padding:2px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:'+(l===LANG?'rgba(255,255,255,.25)':'transparent')+';color:#fff">'+({zh:'中文',en:'EN',es:'ES'})[l]+'</button>'; }).join('')+'</div>'; }
+  function bindLang(render){ ov.querySelectorAll('[data-gl]').forEach(function(b){ b.onclick=function(){ applyLang(b.dataset.gl); render(); }; }); }
+  fetch(API()+'/gift?id='+id).then(function(r){ return r.json(); }).then(function(d){
+    if(!d||d.error) throw 0;
+    (function render(){
+    var p=(LANG==='zh')?(d.gk==='M'?'他':'她'):(LANG==='en'?(d.gk==='M'?'He':'She'):'');
+    var src=(d.tr&&d.tr[LANG])||(d.lang===LANG?d:null)||{title:'',line:'',hl:[]};
+    if(!src.title&&d.tid!=null){ try{ src.title=endingTitle(d.tid); }catch(e){} }
+    var hm=(src.line||'').split('|'), ha=parseInt(hm[0],10);
+    var line=hm.length>1&&!isNaN(ha) ? fmt(L(U.gotLine),{p:p,a:d.age,ha:ha,ht:hm.slice(1).join('|')}) : fmt(L(U.gotLine0),{p:p,a:d.age});
+    var lis=(src.hl||[]).map(function(s){ var q=s.split('|'); return '<li><b>'+esc(q[0])+'</b> · '+esc(q.slice(1).join('|'))+'</li>'; }).join('');
+    var b=BLESS[d.bless]||BLESS.card;
+    ov.querySelector('.gw').innerHTML=langBar()+'<div style="font-size:64px">🎁</div><h2>'+esc(fmt(L(U.gotHd),{from:d.from}))+'</h2>'+(src.title?'<p style="opacity:.85">'+esc(LANG==='zh'?'「'+src.title+'」':'“'+src.title+'”')+'</p>':'')+'<p>'+esc(line)+'</p>'+(lis?'<ul>'+lis+'</ul>':'')+'<p style="color:#ffe3b0">'+esc(fmt(L(U.gotBless),{b:L(b)}))+'</p><button type="button" class="btn">'+esc(L(U.gotGo))+'</button>';
+    ov.querySelector('.btn').onclick=function(){
+      lsSet('lifesim_gift_pending',{id:id, from:d.from, bless:d.bless in BLESS?d.bless:'card'});
+      if(tok()) fetch(API()+'/gift_claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,tok:tok()})}).then(function(r){ return r.json(); }).then(function(j){
+        if(j&&j.coins) toast(fmt(L(U.claimCoins),{c:j.coins})); else if(j&&j.reason==='daily') toast(L(U.claimNo));
+      }).catch(function(){});
+      close();
+    };
+    bindLang(render);
+    })();
+  }).catch(function(){
+    (function render(){
+    ov.querySelector('.gw').innerHTML=langBar()+'<div style="font-size:64px">🎁</div><p>'+esc(L(U.gotMissing))+'</p><button type="button" class="btn">'+esc(L(U.gotGo))+'</button>';
+    ov.querySelector('.btn').onclick=close; bindLang(render);
+    })();
+  });
+}
+function applyGiftBlessing(){
+  var g=lsGet('lifesim_gift_pending',null); if(!g||!S) return;
+  try{ localStorage.removeItem('lifesim_gift_pending'); }catch(e){}
+  var b=g.bless, d={};
+  if(b==='luck'){ if(S.setup&&S.setup.talents) S.setup.talents.luck=Math.min(10,(S.setup.talents.luck||0)+2); }
+  else if(b==='charm') d=applyEffects({charm:6});
+  else if(b==='happy') d=applyEffects({happy:8});
+  else d=applyEffects({social:5});
+  var txt=fmt(L(XMAS?U.bornCard:U.bornGift),{from:g.from, b:L(BLESS[b]||BLESS.card)});
+  addLog(S.age, '🎁 '+txt, true, {k:'raw'}); pushHighlight(S.age, '🎁 '+fmt(L(U.gotHd),{from:g.from}), null);
+  try{ renderHUD(d); }catch(e){}
+  setTimeout(function(){ toast('🎁 '+txt); }, 3600);
+}
+
+/* ---------- ③ 每日人生：同一天同一个种子 ---------- */
+function today(){ return new Date().toISOString().slice(0,10); }
+function seedOf(s){ var h=1779033703^s.length; for(var i=0;i<s.length;i++){ h=Math.imul(h^s.charCodeAt(i),3432918353); h=h<<13|h>>>19; } return h>>>0; }
+function mulberry(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+var nativeRandom=Math.random;
+function seedOn(day){ Math.random=mulberry(seedOf('lifesim-daily-'+day)); }
+function seedOff(){ Math.random=nativeRandom; }
+function startDaily(){
+  var day=today(), typed=($('inpName').value||'').trim();
+  seedOn(day);
+  try{ $('btnRandom').onclick(); }catch(e){}
+  if(typed) $('inpName').value=typed;
+  window.__dailyPending=day;
+  hit('daily_start');
+  startLife(false);
+}
+function renderDaily(){
+  var host=document.getElementById('screen-create'); if(!host) return;
+  var el=document.getElementById('v42Daily');
+  if(!el){ el=document.createElement('div'); el.id='v42Daily'; el.className='panel'; var hero=host.querySelector('.hero'); host.insertBefore(el, hero?hero.nextSibling:host.firstChild); }
+  var day=today(), done=lsGet('lifesim_daily_done','')===day;
+  var dLbl=new Date().toLocaleDateString(LANG==='zh'?'zh-CN':LANG,{month:'long',day:'numeric'});
+  el.innerHTML='<h2 style="margin:0 0 4px">'+esc(fmt(L(U.dailyT),{d:dLbl}))+'</h2><div class="v42-daily"><p>'+esc(done?L(U.dailyDone):L(U.dailyS))+'</p><button type="button" class="btn big">'+esc(L(U.dailyGo))+'</button></div>';
+  el.querySelector('button').onclick=startDaily;
+}
+
+/* ---------- ④ 如果当初 ---------- */
+function wiCandidates(){
+  if(!S||!S.snaps) return [];
+  var ages=Object.keys(S.snaps).map(Number), seen={}, out=[];
+  cleanHL().slice().reverse().forEach(function(h){
+    if(out.length>=6||h.age<8||h.age>=currentRecord.age) return;
+    var a=ages.filter(function(x){ return x<=h.age; }).sort(function(p,q){ return q-p; })[0];
+    if(a==null||seen[a]) return; seen[a]=1; out.push({snap:a, age:h.age, text:highlightText(h)});
+  });
+  return out;
+}
+function openWhatIf(){
+  if(S._whatifUsed||S._whatifFrom){ toast(L(U.wiUsed)); return; }
+  var list=wiCandidates();
+  var ov=modal('<h3>'+esc(L(U.wiT))+'</h3><p style="color:#7d7460;line-height:1.6">'+esc(L(U.wiS))+'</p>'+(list.length?'<div class="v42-wi">'+list.map(function(c,i){ return '<button type="button" data-i="'+i+'"><b>'+esc(fmt(L(U.wiPick),{a:c.snap}))+'</b>'+esc(shortT(c.text,70))+'</button>'; }).join('')+'</div>':'<p>'+esc(L(U.wiNone))+'</p>')+'<button type="button" class="btn" data-a="x">'+esc(L(U.close))+'</button>');
+  ov.querySelector('[data-a=x]').onclick=function(){ ov.remove(); };
+  ov.querySelectorAll('.v42-wi button').forEach(function(b){ b.onclick=function(){
+    var c=list[+b.dataset.i]; ov.remove();
+    var from={age:c.snap, rec:{age:currentRecord.age, score:currentRecord.score, grade:currentRecord.grade, titleId:currentRecord.titleId, name:currentRecord.name}};
+    var _arch=window.archiveCurrentLife; window.archiveCurrentLife=archiveCurrentLife=function(){};
+    try{ S._whatifUsed=true; doRewind(c.snap); } finally { window.archiveCurrentLife=archiveCurrentLife=_arch; }
+    S._whatifFrom=from; S._lbSent=false; S._lbRes=null; S._xTitle=null; currentRecord=null;
+    hit('whatif'); toast(fmt(L(U.wiToast),{a:c.snap}));
+  }; });
+}
+function renderCompare(host){
+  var f=S._whatifFrom; if(!f||!currentRecord) return '';
+  function col(r,label){ return '<div><small>'+esc(label)+'</small><b>'+r.age+'</b><small>'+esc(fmt(L(U.age),{a:r.age}))+' · '+esc(r.grade)+' · '+r.score+'</small><div style="margin-top:6px;font-weight:700;font-size:13px">'+esc(endingTitle(r.titleId))+'</div></div>'; }
+  return '<h2>'+esc(L(U.cmpT))+'</h2><div class="v42-cmp">'+col(f.rec,L(U.cmpL))+col(currentRecord,fmt(L(U.cmpR),{a:f.age}))+'</div>';
+}
+
+/* ---------- 结算页面板 ---------- */
+function renderEndPanel(){
+  var old=document.getElementById('v42End'); if(old) old.remove();
+  if(!S||!S.dead||!currentRecord) return;
+  var sp=document.getElementById('sharePanel'); if(!sp) return;
+  var p=document.createElement('div'); p.className='panel'; p.id='v42End';
+  var cmp=renderCompare();
+  p.innerHTML=(cmp?cmp+'<div style="height:12px"></div>':'')+'<h2>'+esc(L(U.panelT))+(S.daily?' <small style="font-size:13px;color:#7d7460">'+esc(L(U.dailyTag))+'</small>':'')+'</h2><div class="v42-row">'+
+    '<button type="button" class="btn big" data-a="poster">'+esc(L(U.posterBtn))+'</button>'+
+    '<button type="button" class="btn" data-a="copy">'+esc(L(U.copyBtn))+'</button>'+
+    (XMAS&&API()?'<button type="button" class="btn" data-a="gift">'+esc(L(U.giftBtn))+'</button>':'')+
+    (!S._whatifUsed&&!S._whatifFrom?'<button type="button" class="btn" data-a="whatif">'+esc(L(U.whatifBtn))+'</button>':'')+
+    (STEAM_URL?'<a class="btn" data-a="steam" href="'+esc(STEAM_URL)+'" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">🎮 '+esc(L(U.steam))+'</a>':'')+
+    '</div>';
+  sp.parentNode.insertBefore(p, sp);
+  p.querySelector('[data-a=poster]').onclick=openPoster;
+  p.querySelector('[data-a=copy]').onclick=function(){ copyText(caption()); hit('copy'); };
+  var g=p.querySelector('[data-a=gift]'); if(g) g.onclick=makeGift;
+  var w=p.querySelector('[data-a=whatif]'); if(w) w.onclick=openWhatIf;
+  var st=p.querySelector('[data-a=steam]'); if(st) st.onclick=function(){ hit('wishlist'); };
+}
+
+/* ---------- ⑤ 人生图鉴 ---------- */
+function codexAll(){
+  var pathIds=(typeof PATH_INFO!=='undefined')?Object.keys(PATH_INFO):[];
+  var petIds=(typeof PET_DEFS!=='undefined')?PET_DEFS.map(function(p){ return p.kind; }):[];
+  return {ending:ENDING_TITLES.map(function(_,i){ return i; }), path:pathIds, love:['single','crush','married','divorced'], pet:petIds, death:[0,1,2,3,'fate']};
+}
+function codexName(cat,id){
+  try{
+    if(cat==='ending') return endingTitle(id);
+    if(cat==='path') return pathName(id);
+    if(cat==='love') return L(U.love[id]);
+    if(cat==='pet'){ var p=PET_DEFS.filter(function(x){ return x.kind===id; })[0]; return p?(p.emoji+' '+L(p.name)):id; }
+    if(cat==='death') return id==='fate'?L(U.deathFate):((CAUSES_I18N[LANG]||CAUSES_I18N.zh)[id]||'');
+  }catch(e){}
+  return String(id);
+}
+function recordCodex(){
+  if(!S||!currentRecord) return;
+  var cx=lsGet('lifesim_codex',{});
+  function add(cat,id){ if(id==null||id==='') return; cx[cat]=cx[cat]||{}; cx[cat][id]=1; }
+  add('ending', currentRecord.titleId);
+  if(S.flags.path) add('path', S.flags.path);
+  add('love', S.flags.divorced?'divorced':S.flags.married?'married':S.flags.inLove?'crush':'single');
+  try{ (typeof myPets==='function'?myPets():[]).forEach(function(p){ add('pet', p.kind); }); }catch(e){}
+  add('death', S._fateDied?'fate':(S.deathCauseIdx!=null?S.deathCauseIdx:null));
+  lsSet('lifesim_codex', cx);
+}
+function renderCodex(){
+  var host=document.getElementById('galleryBox'); if(!host) return;
+  var panel=host.closest('.panel')||host.parentNode;
+  var el=document.getElementById('v42Codex');
+  if(!el){ el=document.createElement('div'); el.id='v42Codex'; el.className='panel v42-cx'; panel.parentNode.insertBefore(el, panel.nextSibling); }
+  var all=codexAll(), cx=lsGet('lifesim_codex',{}), got=0, tot=0, h='';
+  ['ending','path','love','pet','death'].forEach(function(cat){
+    var ids=all[cat]; if(!ids.length) return; var have=cx[cat]||{};
+    tot+=ids.length; var n=ids.filter(function(id){ return have[id]; }).length; got+=n;
+    h+='<h4>'+esc(L(U.cat[cat]))+' · '+n+' / '+ids.length+'</h4><div class="chips">'+ids.map(function(id){ return have[id]?'<span>'+esc(codexName(cat,id))+'</span>':'<span class="off">'+esc(L(U.locked))+'</span>'; }).join('')+'</div>';
+  });
+  var pct=tot?Math.round(got*100/tot):0;
+  el.innerHTML='<h2>'+esc(L(U.codexT))+'</h2><p class="sub">'+esc(fmt(L(U.codexS),{p:pct}))+'</p><div class="v42-bar"><i style="width:'+pct+'%"></i></div>'+h;
+}
+
+/* ---------- 挂钩 ---------- */
+var _startLife=window.startLife;
+window.startLife=startLife=function(){
+  var day=window.__dailyPending; window.__dailyPending=null;
+  if(!day) seedOff();
+  var r=_startLife.apply(this,arguments);
+  try{ if(S){ S.daily=day||''; if(day) lsSet('lifesim_daily_done', day); applyGiftBlessing(); } }catch(e){}
+  return r;
+};
+var _die=window.die;
+window.die=die=function(){
+  var r=_die.apply(this,arguments);
+  seedOff();
+  try{ if(S&&S.daily) hit('daily_end'); recordCodex(); renderCodex(); }catch(e){}
+  return r;
+};
+var _renderEnd=window.renderEndScreen;
+window.renderEndScreen=renderEndScreen=function(){ var r=_renderEnd.apply(this,arguments); try{ renderEndPanel(); }catch(e){} return r; };
+var _al=window.applyLang;
+window.applyLang=applyLang=function(){ var r=_al.apply(this,arguments); try{ renderDaily(); renderCodex(); if(S&&S.dead) renderEndPanel(); }catch(e){} return r; };
+
+function boot(){
+  try{ renderDaily(); renderCodex(); }catch(e){}
+  var gid=giftIdFromURL(); if(gid && API()) showGift(gid);
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+window.__v42={makePoster:makePoster, goldenLine:goldenLine, startDaily:startDaily, openWhatIf:openWhatIf, seedOff:seedOff};
+})();
 </script>
 </body>
 </html>
