@@ -2667,10 +2667,12 @@ function typeWrite(el, text, done){
   if(!el) { if(done) done(); return; }
   clearInterval(typeTimer);
   el.innerHTML=''; var i=0; var cur=document.createElement('span'); cur.className='type-cursor'; el.appendChild(cur);
+  var tx=document.createTextNode(''); el.insertBefore(tx,cur);
+  var chars=Array.from(String(text)); /* 按完整字符打字：emoji 不会被拆成两半显示成方块 */
   typeTimer=setInterval(function(){
-    if(i>=text.length){ clearInterval(typeTimer); if(cur.parentNode) cur.remove(); if(done) done(); return; }
-    cur.insertAdjacentText('beforebegin', text.charAt(i)); i++;
-    if(i>=text.length){ clearInterval(typeTimer); if(cur.parentNode) cur.remove(); if(done) done(); }
+    if(i>=chars.length){ clearInterval(typeTimer); if(cur.parentNode) cur.remove(); if(done) done(); return; }
+    tx.appendData(chars[i]); i++;
+    if(i>=chars.length){ clearInterval(typeTimer); if(cur.parentNode) cur.remove(); if(done) done(); }
   }, 24);
   el.onclick=function(){ clearInterval(typeTimer); el.textContent=text; if(done) done(); };
 }
