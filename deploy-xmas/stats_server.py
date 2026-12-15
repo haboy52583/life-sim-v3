@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
 DB = '/var/lib/lifesim/stats.db'
-EVENTS = {'visit', 'start', 'end', 'share', 'gift_make', 'gift_open', 'gift_claim', 'wishlist', 'poster', 'copy', 'daily_start', 'daily_end', 'whatif'}
+EVENTS = {'visit', 'start', 'end', 'share', 'gift_make', 'gift_open', 'gift_claim', 'wishlist', 'poster', 'copy', 'daily_start', 'daily_end', 'whatif', 'challenge_make', 'challenge_open'}
 SRC_RE = re.compile(r'[a-z0-9_-]{1,24}')
 GIFT_COINS, GIFT_DAILY = 20, 3          # 送礼 / 收礼各得 20 人生币；每人每天各最多 3 次
 ALLOWED_ORIGINS = {'https://coreignites.com', 'https://www.coreignites.com', 'http://coreignites.com', 'app://lifesim', 'null'}
