@@ -6621,6 +6621,7 @@ function dailyCheck(){
   return st;
 }
 function showDaily(st){
+  if(/[?&]ch=/.test(location.search)) return; /* 挑战链接进来时，先让挑战弹窗说话 */
   var f=FORTUNES[(new Date().getDate()+new Date().getMonth())%FORTUNES.length];
   var ov=document.createElement('div'); ov.className='daily-ov';
   ov.innerHTML='<div class="daily-card"><h3></h3><p class="dg"></p><div class="df"><small></small><p></p></div><p class="dp"></p><button type="button" class="btn big"></button></div>';
@@ -8610,16 +8611,58 @@ function renderCompare(host){
   return '<h2>'+esc(L(U.cmpT))+'</h2><div class="v42-cmp">'+col(f.rec,L(U.cmpL))+col(currentRecord,fmt(L(U.cmpR),{a:f.age}))+'</div>';
 }
 
+/* ---------- ⑥ 挑战链接：「来比比谁活得更精彩」 ---------- */
+var CH={
+ btn:{zh:'⚔️ 发起挑战：比比谁活得更精彩',en:'⚔️ Challenge a friend to beat this life',es:'⚔️ Reta a alguien a superar esta vida'},
+ msg:{zh:'我在《人生模拟》里活到了 {a} 岁，结局是「{t}」。今天大家开局都一样，你能超过我吗？👉 {url}',en:'I lived to {a} in Life Simulator — my ending: “{t}”. Everyone gets the same start today. Can you beat me? 👉 {url}',es:'He llegado a los {a} años en Simulador de Vida. Mi final: «{t}». Hoy todos empezamos igual. ¿Me superas? 👉 {url}'},
+ hd:{zh:'🏁 {n} 向你发起挑战',en:'🏁 {n} challenges you',es:'🏁 {n} te reta'},
+ line:{zh:'TA 活到了 {a} 岁 · 评级 {g}',en:'They lived to {a} · grade {g}',es:'Llegó a los {a} años · nota {g}'},
+ same:{zh:'今天全世界的开局都一样：同样的出身，同样的天赋。8 分钟，看你能走多远。',en:'Today everyone starts the same: same birth, same talents. 8 minutes. How far can you go?',es:'Hoy todos empezamos igual: mismo origen, mismos talentos. 8 minutos. ¿Hasta dónde llegas?'},
+ old:{zh:'这是之前某一天的挑战。开一局新的人生，看看你能走多远。',en:'This challenge is from another day. Start a new life and see how far you get.',es:'Este reto es de otro día. Empieza una vida nueva y mira hasta dónde llegas.'},
+ go:{zh:'接受挑战',en:'Accept the challenge',es:'Aceptar el reto'},
+ cmpT:{zh:'⚔️ 挑战结果',en:'⚔️ Challenge result',es:'⚔️ Resultado del reto'},
+ you:{zh:'你',en:'You',es:'Tú'},
+ win:{zh:'你赢了 {n}！发回去让 TA 再试一次 😏',en:'You beat {n}! Send it back and make them try again 😏',es:'¡Has superado a {n}! Devuélvele el reto 😏'},
+ lose:{zh:'{n} 这次赢了。再活一次？',en:'{n} wins this time. Live again?',es:'{n} gana esta vez. ¿Otra vida?'},
+ tie:{zh:'和 {n} 打平了！',en:'A tie with {n}!',es:'¡Empate con {n}!'}
+};
+function b64u(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function unb64u(s){ try{ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return JSON.parse(decodeURIComponent(escape(atob(s)))); }catch(e){ return null; } }
+function chFromURL(){ var m=location.search.match(/[?&]ch=([A-Za-z0-9_-]{8,400})/); if(!m) return null; var o=unb64u(m[1]); if(!o||typeof o.a!=='number') return null; o.n=String(o.n||'?').slice(0,20); return o; }
+function chScore(r){ return (r.a||0)*1000+(r.s||0); } /* 先比谁活得久，同岁再比分数 */
+function makeChallenge(){
+  var c={n:S.setup.name, a:currentRecord.age, s:currentRecord.score, g:currentRecord.grade, t:currentRecord.titleId, d:S.daily||''};
+  var url=SITE+'/?src=challenge&lang='+LANG+'&ch='+b64u(c);
+  var msg=fmt(L(CH.msg),{a:c.a,t:endingTitle(c.t),url:url});
+  hit('challenge_make');
+  if(navigator.share) navigator.share({text:msg}).catch(function(){ copyText(msg); }); else copyText(msg);
+}
+function showChallenge(o){
+  var t=''; try{ t=endingTitle(o.t); }catch(e){}
+  var fresh=o.d&&o.d===today();
+  var ov=modal('<h3>'+esc(fmt(L(CH.hd),{n:o.n}))+'</h3>'+(t?'<p style="font-weight:700">'+esc(LANG==='zh'?'「'+t+'」':(LANG==='es'?'«'+t+'»':'“'+t+'”'))+'</p>':'')+'<p>'+esc(fmt(L(CH.line),{a:o.a,g:o.g||'?'}))+'</p><p style="color:#7d7460;line-height:1.6">'+esc(fresh?L(CH.same):L(CH.old))+'</p><button type="button" class="btn big" data-a="go">'+esc(L(CH.go))+'</button>');
+  ov.querySelector('[data-a=go]').onclick=function(){ ov.remove(); if(fresh) startDaily(); };
+  hit('challenge_open');
+}
+function renderChallengeResult(){
+  var o=window.__chIn; if(!o||!currentRecord) return '';
+  var me={n:L(CH.you), a:currentRecord.age, s:currentRecord.score, g:currentRecord.grade, t:currentRecord.titleId};
+  function col(r){ var t=''; try{ t=endingTitle(r.t); }catch(e){} return '<div><small>'+esc(r.n)+'</small><b>'+r.a+'</b><small>'+esc(r.g||'')+' · '+(r.s||0)+'</small><div style="margin-top:6px;font-weight:700;font-size:13px">'+esc(t)+'</div></div>'; }
+  var d=chScore(me)-chScore(o), v=d>0?CH.win:(d<0?CH.lose:CH.tie);
+  return '<h2>'+esc(L(CH.cmpT))+'</h2><div class="v42-cmp">'+col(o)+col(me)+'</div><p style="text-align:center;font-weight:700;margin:10px 0 0">'+esc(fmt(L(v),{n:o.n}))+'</p>';
+}
+
 /* ---------- 结算页面板 ---------- */
 function renderEndPanel(){
   var old=document.getElementById('v42End'); if(old) old.remove();
   if(!S||!S.dead||!currentRecord) return;
   var sp=document.getElementById('sharePanel'); if(!sp) return;
   var p=document.createElement('div'); p.className='panel'; p.id='v42End';
-  var cmp=renderCompare();
+  var cmp=renderCompare(); var chr=renderChallengeResult(); if(chr) cmp=chr+(cmp?'<div style="height:12px"></div>'+cmp:'');
   p.innerHTML=(cmp?cmp+'<div style="height:12px"></div>':'')+'<h2>'+esc(L(U.panelT))+(S.daily?' <small style="font-size:13px;color:#7d7460">'+esc(L(U.dailyTag))+'</small>':'')+'</h2><div class="v42-row">'+
     '<button type="button" class="btn big" data-a="poster">'+esc(L(U.posterBtn))+'</button>'+
     '<button type="button" class="btn" data-a="copy">'+esc(L(U.copyBtn))+'</button>'+
+    '<button type="button" class="btn big" data-a="challenge">'+esc(L(CH.btn))+'</button>'+
     (XMAS&&API()?'<button type="button" class="btn" data-a="gift">'+esc(L(U.giftBtn))+'</button>':'')+
     (!S._whatifUsed&&!S._whatifFrom?'<button type="button" class="btn" data-a="whatif">'+esc(L(U.whatifBtn))+'</button>':'')+
     (STEAM_URL?'<a class="btn" data-a="steam" href="'+esc(STEAM_URL)+'" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">🎮 '+esc(L(U.steam))+'</a>':'')+
@@ -8627,6 +8670,7 @@ function renderEndPanel(){
   sp.parentNode.insertBefore(p, sp);
   p.querySelector('[data-a=poster]').onclick=openPoster;
   p.querySelector('[data-a=copy]').onclick=function(){ copyText(caption()); hit('copy'); };
+  p.querySelector('[data-a=challenge]').onclick=makeChallenge;
   var g=p.querySelector('[data-a=gift]'); if(g) g.onclick=makeGift;
   var w=p.querySelector('[data-a=whatif]'); if(w) w.onclick=openWhatIf;
   var st=p.querySelector('[data-a=steam]'); if(st) st.onclick=function(){ hit('wishlist'); };
@@ -8698,6 +8742,7 @@ window.applyLang=applyLang=function(){ var r=_al.apply(this,arguments); try{ ren
 function boot(){
   try{ renderDaily(); renderCodex(); }catch(e){}
   var gid=giftIdFromURL(); if(gid && API()) showGift(gid);
+  var ch=chFromURL(); if(ch && !gid){ window.__chIn=ch; setTimeout(function(){ showChallenge(ch); },600); }
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 window.__v42={makePoster:makePoster, goldenLine:goldenLine, startDaily:startDaily, openWhatIf:openWhatIf, seedOff:seedOff};
